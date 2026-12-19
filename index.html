@@ -47,6 +47,8 @@
         <span class="chip pink">3-Mark Limit / Board</span>
       </div>
 
+      <div id="title-demo" class="title-demo" aria-hidden="true" title="Vanishing mark demo"></div>
+
       <div class="title-config">
         <label class="field">
           Mode
@@ -102,12 +104,19 @@
               <div id="progress-fill" class="progress-fill"></div>
             </div>
           </div>
+          <div id="macro-minimap" class="macro-minimap" aria-label="Macro board threat minimap" title="Macro board map"></div>
         </div>
 
         <div class="hud-actions">
-          <button id="btn-mute" type="button" aria-label="Toggle sound" title="Mute / Unmute">SFX On</button>
-          <button id="btn-help" type="button" aria-label="Show guided tips" title="Replay tips">?</button>
-          <button id="btn-settings" type="button" aria-label="Open settings" title="Settings">Settings</button>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Toggle sound" title="Mute / Unmute">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path class="sound-waves" d="M15.5 8.5a5 5 0 0 1 0 7M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/></svg>
+            <span class="btn-label">SFX On</span>
+          </button>
+          <button id="btn-help" class="icon-btn" type="button" aria-label="Show guided tips" title="Replay tips">?</button>
+          <button id="btn-settings" class="icon-btn" type="button" aria-label="Open settings" title="Settings">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.6 1.6 0 0 0 .3 1.8l.1.1-2.1 2.1-.1-.1a1.6 1.6 0 0 0-1.8-.3 1.6 1.6 0 0 0-1 1.5v.2h-3v-.2a1.6 1.6 0 0 0-1-1.5 1.6 1.6 0 0 0-1.8.3l-.1.1-2.1-2.1.1-.1a1.6 1.6 0 0 0 .3-1.8 1.6 1.6 0 0 0-1.5-1h-.2v-3h.2a1.6 1.6 0 0 0 1.5-1 1.6 1.6 0 0 0-.3-1.8l-.1-.1L7.3 5l.1.1a1.6 1.6 0 0 0 1.8.3h.1a1.6 1.6 0 0 0 1-1.5v-.2h3v.2a1.6 1.6 0 0 0 1 1.5 1.6 1.6 0 0 0 1.8-.3l.1-.1L18.3 7l-.1.1a1.6 1.6 0 0 0-.3 1.8v.1a1.6 1.6 0 0 0 1.5 1h.2v3h-.2a1.6 1.6 0 0 0-1.5 1z"/></svg>
+            <span class="btn-label">Settings</span>
+          </button>
         </div>
       </header>
 
@@ -115,6 +124,7 @@
         <div id="status-line" class="status-line" role="status" aria-live="polite">
           X to move — Free choice: play anywhere
         </div>
+        <span id="send-pill" class="send-pill" hidden aria-live="polite"></span>
         <div id="session-score" class="session-score" aria-label="Session score">
           Session X 0 — 0 O
         </div>
@@ -139,28 +149,45 @@
         <svg id="macro-win-svg" viewBox="0 0 300 300" aria-hidden="true">
           <line id="macro-win-line" x1="0" y1="0" x2="0" y2="0" hidden />
         </svg>
+        <!-- Floating game-over summary overlay (zero layout shift) -->
+        <div id="win-panel" class="win-panel" hidden>
+          <span id="win-title" class="win-title"></span>
+          <div class="win-actions">
+            <button id="btn-win-replay" type="button">Replay</button>
+            <button id="btn-win-rematch" class="btn-primary" type="button">Rematch</button>
+          </div>
+        </div>
       </div>
 
       <div class="legend" aria-hidden="true">
         <span class="legend-item"><span class="swatch blue"></span>Active board</span>
+        <span class="legend-item"><span class="swatch send"></span>Send target</span>
         <span class="legend-item"><span class="swatch pink"></span>Next to vanish</span>
         <span class="legend-item"><span class="swatch orange"></span>Hint</span>
       </div>
 
       <!-- Controls -->
       <div class="toolbar">
-        <button id="btn-undo" type="button" disabled>Undo</button>
-        <button id="btn-hint" type="button">Hint</button>
-        <button id="btn-replay-open" type="button" disabled>Replay</button>
-        <button id="btn-rematch" type="button">Rematch</button>
-        <button id="btn-title" type="button">Menu</button>
-      </div>
-
-      <!-- Game-over summary panel -->
-      <div id="win-panel" class="win-panel" hidden>
-        <span id="win-title" class="win-title"></span>
-        <button id="btn-win-replay" type="button">Replay</button>
-        <button id="btn-win-rematch" class="btn-primary" type="button">Rematch</button>
+        <button id="btn-undo" class="icon-btn" type="button" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>
+          <span>Undo</span>
+        </button>
+        <button id="btn-hint" class="icon-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7c.6.5 1 1.2 1 2v.3h6v-.3c0-.8.4-1.5 1-2A7 7 0 0 0 12 2z"/></svg>
+          <span>Hint</span>
+        </button>
+        <button id="btn-replay-open" class="icon-btn" type="button" disabled>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Replay</span>
+        </button>
+        <button id="btn-rematch" class="icon-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8"/><path d="M21 3v5h-5"/></svg>
+          <span>Rematch</span>
+        </button>
+        <button id="btn-title" class="icon-btn" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5L12 3l9 7.5V21h-6v-6h-6v6H3z"/></svg>
+          <span>Menu</span>
+        </button>
       </div>
 
       <!-- Replay bar -->

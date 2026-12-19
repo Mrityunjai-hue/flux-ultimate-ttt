@@ -26,6 +26,8 @@ import {
   BOARD_NAMES,
   buildMosaic,
   buildBoardDom,
+  buildMinimap,
+  startTitleDemo,
   renderState,
   renderMacroWinLine,
 } from './render.js';
@@ -47,6 +49,8 @@ let winLine = null;
 let hintMove = null;
 let ghostMove = null;
 let vanishPreview = null;
+let sendTargetBoard = null;
+let sendFreePreview = false;
 let focusBoard = 4;
 let focusCell = 4;
 let noticeTimer = null;
@@ -87,7 +91,9 @@ let liveStateBackup = null;
 let liveWinLineBackup = null;
 
 const dom = buildBoardDom(macroGrid);
+const minimapCells = buildMinimap(document.getElementById('macro-minimap'));
 buildMosaic(mosaicEl);
+startTitleDemo(document.getElementById('title-demo'));
 const animator = createAnimator(document.getElementById('fx-canvas'), dom, macroGrid, mosaicEl);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
@@ -271,6 +277,9 @@ function syncUI() {
     winLine,
     ghostMove,
     vanishPreview,
+    sendTargetBoard,
+    sendFreePreview,
+    minimapCells,
   });
   renderMacroWinLine(winLine);
   sessionScoreEl.textContent = `Session X ${sessionScore.X} — ${sessionScore.O} O`;
@@ -308,7 +317,9 @@ function syncSettingsControls() {
   document.getElementById('set-sound').checked = settings.soundOn;
   document.getElementById('set-volume').value = String(settings.volume);
   document.getElementById('set-skip-anim').checked = settings.skipAnim;
-  btnMute.textContent = settings.soundOn ? 'SFX On' : 'Muted';
+  const muteLabel = btnMute.querySelector('.btn-label');
+  if (muteLabel) muteLabel.textContent = settings.soundOn ? 'SFX On' : 'Muted';
+  btnMute.dataset.muted = String(!settings.soundOn);
   document.body.dataset.skipAnim = String(settings.skipAnim);
   sound.setMuted(!settings.soundOn);
   sound.setVolume(settings.volume);
@@ -328,6 +339,8 @@ function submitMove(board, cell, fromCpu = false) {
   hintMove = null;
   ghostMove = null;
   vanishPreview = null;
+  sendTargetBoard = null;
+  sendFreePreview = false;
 
   const macroEvt = result.events.find((e) => e.type === 'macroWin');
   if (macroEvt) winLine = macroEvt.winLine;
@@ -385,7 +398,7 @@ function enterReplay() {
     replayScrubber.value = String(idx);
     replayLabel.textContent = `Move ${idx}/${total}`;
     btnReplayToggle.textContent = playing && idx < total ? 'Pause' : 'Play';
-    renderState(state, dom, { winLine });
+    renderState(state, dom, { winLine, minimapCells });
     renderMacroWinLine(winLine);
     if (repEvents.length) animator.play(repEvents, settings.skipAnim);
   });
@@ -418,6 +431,8 @@ function startNewMatch() {
   hintMove = null;
   ghostMove = null;
   vanishPreview = null;
+  sendTargetBoard = null;
+  sendFreePreview = false;
   focusBoard = 4;
   focusCell = 4;
   animator.resetMosaicColors();
@@ -438,6 +453,8 @@ function handleUndo() {
   hintMove = null;
   ghostMove = null;
   vanishPreview = null;
+  sendTargetBoard = null;
+  sendFreePreview = false;
   animator.resetMosaicColors();
   syncUI();
 }
@@ -459,9 +476,11 @@ macroGrid.addEventListener('pointerover', (e) => {
   const b = Number(cellEl.dataset.board);
   const c = Number(cellEl.dataset.cell);
   if (!isLegal(b, c)) {
-    if (ghostMove || vanishPreview) {
+    if (ghostMove || vanishPreview || sendTargetBoard !== null || sendFreePreview) {
       ghostMove = null;
       vanishPreview = null;
+      sendTargetBoard = null;
+      sendFreePreview = false;
       syncUI();
     }
     return;
@@ -469,13 +488,17 @@ macroGrid.addEventListener('pointerover', (e) => {
   const prev = previewMove(state, { board: b, cell: c });
   ghostMove = { board: b, cell: c };
   vanishPreview = prev.vanishes;
+  sendTargetBoard = prev.nextForced;
+  sendFreePreview = prev.nextForced === null;
   syncUI();
 });
 
 macroGrid.addEventListener('pointerleave', () => {
-  if (ghostMove || vanishPreview) {
+  if (ghostMove || vanishPreview || sendTargetBoard !== null || sendFreePreview) {
     ghostMove = null;
     vanishPreview = null;
+    sendTargetBoard = null;
+    sendFreePreview = false;
     syncUI();
   }
 });

@@ -17,6 +17,8 @@ export const BOARD_NAMES = [
   'bottom-right',
 ];
 
+export const BOARD_SHORT = ['TL', 'TC', 'TR', 'ML', 'C', 'MR', 'BL', 'BC', 'BR'];
+
 const MOSAIC_COLORS = [
   'var(--x)',
   'var(--o)',
@@ -136,6 +138,28 @@ export function buildBoardDom(macroGrid) {
       boardCells.push(cellEl);
     }
 
+    const boardPips = document.createElement('div');
+    boardPips.className = 'board-pips';
+    boardPips.setAttribute('aria-hidden', 'true');
+    const makePipGroup = (cls) => {
+      const g = document.createElement('div');
+      g.className = `pip-group ${cls}`;
+      for (let i = 0; i < 3; i++) {
+        const pip = document.createElement('span');
+        pip.className = `pip ${cls}`;
+        g.append(pip);
+      }
+      return g;
+    };
+    const xGroup = makePipGroup('x');
+    const oGroup = makePipGroup('o');
+    boardPips.append(xGroup, oGroup);
+
+    const boardTag = document.createElement('span');
+    boardTag.className = 'board-tag';
+    boardTag.setAttribute('aria-hidden', 'true');
+    boardTag.textContent = BOARD_SHORT[b];
+
     const laserSvg = document.createElementNS(SVG_NS, 'svg');
     laserSvg.setAttribute('viewBox', '0 0 100 100');
     laserSvg.setAttribute('aria-hidden', 'true');
@@ -147,13 +171,101 @@ export function buildBoardDom(macroGrid) {
     claimTile.className = 'claim-tile';
     claimTile.setAttribute('aria-hidden', 'true');
 
-    boardEl.append(laserSvg, claimTile);
+    boardEl.append(boardPips, boardTag, laserSvg, claimTile);
     macroGrid.append(boardEl);
     boards.push(boardEl);
     cells.push(boardCells);
   }
 
   return { boards, cells };
+}
+
+/** Build the 3x3 macro threat minimap once. */
+export function buildMinimap(el) {
+  el.innerHTML = '';
+  return Array.from({ length: 9 }, () => {
+    const cell = document.createElement('span');
+    cell.className = 'mm-cell';
+    cell.dataset.owner = 'null';
+    el.append(cell);
+    return cell;
+  });
+}
+
+/** Small live demo loop on the title screen illustrating the 3-mark vanish rule. */
+export function startTitleDemo(el) {
+  if (!el) return () => {};
+  el.innerHTML = '';
+  const demoCells = Array.from({ length: 9 }, () => {
+    const d = document.createElement('div');
+    d.className = 'demo-cell';
+    el.append(d);
+    return d;
+  });
+
+  const script = [
+    { cell: 0, p: 'X' },
+    { cell: 4, p: 'O' },
+    { cell: 2, p: 'X' },
+    { cell: 6, p: 'O' },
+    { cell: 8, p: 'X' },
+    { cell: 1, p: 'O' },
+    { cell: 3, p: 'X' }, // X's 4th move vanishes cell 0
+    { cell: 5, p: 'O' }, // O's 4th move vanishes cell 4
+    { cell: 7, p: 'X' }, // X's 4th move vanishes cell 2
+  ];
+  const order = { X: [], O: [] };
+  const marks = Array(9).fill(null);
+  let step = 0;
+
+  const paint = () => {
+    for (let i = 0; i < 9; i++) {
+      const m = marks[i];
+      const cell = demoCells[i];
+      const warn = m !== null && order[m].length === 3 && order[m][0] === i;
+      cell.dataset.vanishWarn = String(warn);
+      if (m && cell.dataset.mark !== m) {
+        cell.innerHTML = '';
+        cell.append(createMarkSvg(m, 'mark-draw'));
+        cell.dataset.mark = m;
+      } else if (!m && cell.dataset.mark) {
+        cell.innerHTML = '';
+        delete cell.dataset.mark;
+      }
+    }
+  };
+
+  // Seed initial 3 marks immediately so title screen looks alive on first paint
+  for (let i = 0; i < 5; i++) {
+    const mv = script[step++];
+    marks[mv.cell] = mv.p;
+    order[mv.p].push(mv.cell);
+  }
+  paint();
+
+  const id = setInterval(() => {
+    if (document.body.dataset.screen !== 'title') return;
+    if (document.body.dataset.skipAnim === 'true') return;
+    const mv = script[step % script.length];
+    step += 1;
+    // Reset cleanly if cell occupied
+    if (marks[mv.cell] !== null) {
+      marks.fill(null);
+      order.X = [];
+      order.O = [];
+      paint();
+      return;
+    }
+    marks[mv.cell] = mv.p;
+    order[mv.p].push(mv.cell);
+    if (order[mv.p].length > 3) {
+      const old = order[mv.p].shift();
+      marks[old] = null;
+    }
+    paint();
+  }, 1150);
+
+  return () => clearInterval(id);
 }
 
 /** True if player is one mini-board claim away from winning in the current mode. */
@@ -175,12 +287,29 @@ export function renderState(state, dom, opts = {}) {
     winLine = null,
     ghostMove = null,
     vanishPreview = null,
+    sendTargetBoard = null,
+    sendFreePreview = false,
+    minimapCells = null,
   } = opts;
 
   const isFree = state.forced === null && state.winner === null;
   document.body.dataset.freeChoice = String(isFree);
   document.body.dataset.overtime = String(state.overtime && state.winner === null);
   document.body.dataset.won = String(state.winner !== null);
+  document.body.dataset.turn = state.winner !== null ? '' : state.current;
+
+  const sendPill = document.getElementById('send-pill');
+  if (sendPill) {
+    if (sendFreePreview && state.winner === null) {
+      sendPill.textContent = 'Sends → FREE CHOICE';
+      sendPill.hidden = false;
+    } else if (sendTargetBoard !== null && state.winner === null) {
+      sendPill.textContent = `Sends → ${BOARD_NAMES[sendTargetBoard]}`;
+      sendPill.hidden = false;
+    } else {
+      sendPill.hidden = true;
+    }
+  }
 
   const oldestX = getOldestMarks(state, 'X');
   const oldestO = getOldestMarks(state, 'O');
@@ -197,6 +326,21 @@ export function renderState(state, dom, opts = {}) {
     boardEl.dataset.owner = ownerStr;
     boardEl.dataset.active = String(isActive);
     boardEl.dataset.macroWin = String(Boolean(winLine && winLine.includes(b)));
+    boardEl.dataset.sendTarget = String(
+      state.winner === null && board.owner === null && sendTargetBoard === b,
+    );
+
+    // Update per-board mark-order pips (X left, O right; 3rd glows pink)
+    const xLen = board.order.X.length;
+    const oLen = board.order.O.length;
+    const xPips = boardEl.querySelectorAll('.pip.x');
+    const oPips = boardEl.querySelectorAll('.pip.o');
+    for (let i = 0; i < 3; i++) {
+      xPips[i].classList.toggle('on', i < xLen);
+      xPips[i].classList.toggle('hot', xLen === 3 && i === 2);
+      oPips[i].classList.toggle('on', i < oLen);
+      oPips[i].classList.toggle('hot', oLen === 3 && i === 2);
+    }
 
     const claimTile = boardEl.querySelector('.claim-tile');
     if (board.owner !== null && claimTile.dataset.glyph !== board.owner) {
@@ -269,6 +413,25 @@ export function renderState(state, dom, opts = {}) {
   document.getElementById('mode-badge').textContent = state.mode === 'quick' ? 'Quick' : 'Classic';
   document.getElementById('move-counter').textContent = `${state.moves}/60`;
   document.getElementById('progress-fill').style.transform = `scaleX(${Math.min(1, state.moves / 60)})`;
+
+  // Update macro minimap + highlight 2-in-a-row threat completions
+  if (minimapCells) {
+    const threats = Array(9).fill(null);
+    if (state.winner === null) {
+      for (const player of ['X', 'O']) {
+        for (const line of WIN_LINES) {
+          const owners = line.map((i) => state.boards[i].owner);
+          if (owners.filter((o) => o === player).length === 2 && owners.includes(null)) {
+            threats[line[owners.indexOf(null)]] = player;
+          }
+        }
+      }
+    }
+    for (let b = 0; b < 9; b++) {
+      minimapCells[b].dataset.owner = state.boards[b].owner ?? 'null';
+      minimapCells[b].dataset.threat = state.boards[b].owner === null && threats[b] ? threats[b] : 'none';
+    }
+  }
 
   // Overtime banner
   document.getElementById('overtime-banner').hidden = !(state.overtime && state.winner === null);
