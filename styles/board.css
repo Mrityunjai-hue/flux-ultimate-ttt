@@ -364,6 +364,71 @@ body[data-turn="O"] .mini-board[data-active="true"] .cell:not([data-mark="X"]):n
   opacity: 0;
 }
 
+/* Single gliding glowing focus frame (moves smoothly via translate3d only) */
+.active-frame {
+  position: absolute;
+  top: 0;
+  left: 0;
+  border: 2px solid var(--blue);
+  border-radius: var(--radius);
+  box-shadow: 0 0 22px color-mix(in srgb, var(--blue) 55%, transparent),
+              inset 0 0 12px color-mix(in srgb, var(--blue) 22%, transparent);
+  pointer-events: none;
+  z-index: 9;
+  opacity: 0;
+  transition: transform 280ms var(--ease-glide), opacity 200ms var(--ease-glide);
+  will-change: transform, opacity;
+}
+
+/* Last-move spotlight corner ring so you never hunt across 81 cells */
+.cell[data-last-move="true"] {
+  border-color: color-mix(in srgb, var(--text) 78%, var(--blue));
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 48%, transparent);
+  z-index: 4;
+}
+
+/* Crisp CLAIM micro-badge when hovering/focusing a winning cell */
+.cell[data-claim-preview="true"]::before {
+  content: 'CLAIM';
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 0.48rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 1px 3px;
+  background: var(--o);
+  color: var(--bg);
+  pointer-events: none;
+  z-index: 8;
+  animation: target-badge-in 150ms var(--ease-spring);
+}
+
+/* Impact callout pill for rare vanish-claims */
+.callout-badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  padding: 6px 14px;
+  background: var(--callout-color, var(--pink));
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(0.95rem, 3vw, 1.35rem);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 16;
+  box-shadow: 0 8px 28px color-mix(in srgb, var(--bg) 75%, transparent);
+}
+
+.callout-badge.pop {
+  animation: callout-flash 780ms var(--ease-spring) forwards;
+}
+
 /* Macro win line overlay */
 #macro-win-svg {
   position: absolute;

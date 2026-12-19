@@ -25,6 +25,8 @@ export class ParticleSystem {
     this.rafId = 0;
     this.lastTs = 0;
     this.activeCount = 0;
+    this.previewArc = null;
+    this.comets = [];
 
     // Pre-allocated fixed pool
     this.pool = Array.from({ length: MAX_PARTICLES }, () => ({
@@ -144,8 +146,26 @@ export class ParticleSystem {
     this._ensureLoop();
   }
 
+  /** Faint curved hover/focus tether arc from cell to forced mini-board. */
+  setPreviewArc(fromX, fromY, toX, toY, color) {
+    this.previewArc = { fromX, fromY, toX, toY, color };
+    this._ensureLoop();
+  }
+
+  clearPreviewArc() {
+    this.previewArc = null;
+  }
+
+  /** Animated comet flying along a curved Bezier path to the destination board. */
+  emitSendComet(fromX, fromY, toX, toY, color) {
+    this.comets.push({ fromX, fromY, toX, toY, color, life: 0, maxLife: 0.34 });
+    this._ensureLoop();
+  }
+
   clear() {
     for (let i = 0; i < MAX_PARTICLES; i++) this.pool[i].active = false;
+    this.previewArc = null;
+    this.comets.length = 0;
     this.ctx.clearRect(0, 0, this.width, this.height);
     if (this.rafId) {
       cancelAnimationFrame(this.rafId);
@@ -153,11 +173,81 @@ export class ParticleSystem {
     }
   }
 
+  _quadPoint(ax, ay, bx, by, t) {
+    const mx = (ax + bx) * 0.5;
+    const my = (ay + by) * 0.5;
+    const dx = bx - ax;
+    const dy = by - ay;
+    const lift = Math.min(84, Math.hypot(dx, dy) * 0.28);
+    // Perpendicular control offset for a graceful arc
+    const cx = mx - (dy / Math.max(1, Math.hypot(dx, dy))) * lift;
+    const cy = my + (dx / Math.max(1, Math.hypot(dx, dy))) * lift - 18;
+    const inv = 1 - t;
+    return {
+      x: inv * inv * ax + 2 * inv * t * cx + t * t * bx,
+      y: inv * inv * ay + 2 * inv * t * cy + t * t * by,
+      cx,
+      cy,
+    };
+  }
+
   _tick(ts) {
     const dt = Math.min((ts - this.lastTs) / 1000, 0.05);
     this.lastTs = ts;
     const ctx = this.ctx;
     ctx.clearRect(0, 0, this.width, this.height);
+
+    // Draw live preview tether arc (if hovering/focusing a legal move)
+    if (this.previewArc) {
+      const a = this.previewArc;
+      const pt = this._quadPoint(a.fromX, a.fromY, a.toX, a.toY, 0.5);
+      ctx.save();
+      ctx.strokeStyle = a.color;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 2.2;
+      ctx.setLineDash([7, 6]);
+      ctx.beginPath();
+      ctx.moveTo(a.fromX, a.fromY);
+      ctx.quadraticCurveTo(pt.cx, pt.cy, a.toX, a.toY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = a.color;
+      ctx.globalAlpha = 0.85;
+      ctx.beginPath();
+      ctx.arc(a.toX, a.toY, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Draw flying send comets
+    for (let i = this.comets.length - 1; i >= 0; i--) {
+      const c = this.comets[i];
+      c.life += dt;
+      const t = Math.min(1, c.life / c.maxLife);
+      const eased = 1 - Math.pow(1 - t, 3);
+      const head = this._quadPoint(c.fromX, c.fromY, c.toX, c.toY, eased);
+      const tailT = Math.max(0, eased - 0.28);
+      const tail = this._quadPoint(c.fromX, c.fromY, c.toX, c.toY, tailT);
+
+      ctx.save();
+      ctx.strokeStyle = c.color;
+      ctx.lineWidth = 3.5;
+      ctx.globalAlpha = (1 - t * 0.65) * 0.9;
+      ctx.beginPath();
+      ctx.moveTo(tail.x, tail.y);
+      ctx.quadraticCurveTo(head.cx, head.cy, head.x, head.y);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath();
+      ctx.arc(head.x, head.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+
+      if (c.life >= c.maxLife) {
+        this.emitBurst(c.toX, c.toY, c.color, 10);
+        this.comets.splice(i, 1);
+      }
+    }
 
     let alive = 0;
     for (let i = 0; i < MAX_PARTICLES; i++) {
@@ -211,7 +301,7 @@ export class ParticleSystem {
 
     ctx.globalAlpha = 1;
     this.activeCount = alive;
-    if (alive > 0) {
+    if (alive > 0 || this.comets.length > 0 || this.previewArc) {
       this.rafId = requestAnimationFrame(this._boundTick);
     } else {
       this.rafId = 0;

@@ -68,6 +68,8 @@ let ghostMove = null;
 let vanishPreview = null;
 let sendTargetBoard = null;
 let sendFreePreview = false;
+let claimPreviewMove = null;
+let lastMove = null;
 let focusBoard = 4;
 let focusCell = 4;
 let noticeTimer = null;
@@ -111,8 +113,13 @@ let liveWinLineBackup = null;
 const dom = buildBoardDom(macroGrid);
 const minimapCells = buildMinimap(document.getElementById('macro-minimap'));
 buildMosaic(mosaicEl);
-startTitleDemo(document.getElementById('title-demo'));
 const animator = createAnimator(document.getElementById('fx-canvas'), dom, macroGrid, mosaicEl);
+startTitleDemo(document.getElementById('title-demo'), (fromEl, toEl, player) => {
+  animator.emitVanishTransfer(fromEl, toEl, player, settings.skipAnim);
+});
+window.addEventListener('resize', () => {
+  if (!gameScreen.hidden) animator.updateActiveFrame(state.forced, state.winner !== null);
+}, { passive: true });
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function buzz(pattern) {
@@ -318,6 +325,45 @@ function requestHint() {
   w.postMessage({ type: 'hint', reqId: myReq, state: packState(state) });
 }
 
+function clearPreview() {
+  if (
+    ghostMove ||
+    vanishPreview ||
+    sendTargetBoard !== null ||
+    sendFreePreview ||
+    claimPreviewMove
+  ) {
+    ghostMove = null;
+    vanishPreview = null;
+    sendTargetBoard = null;
+    sendFreePreview = false;
+    claimPreviewMove = null;
+    animator.clearPreviewArc();
+    return true;
+  }
+  animator.clearPreviewArc();
+  return false;
+}
+
+function applyPreview(b, c) {
+  if (!isLegal(b, c) || isReplayActive() || isCpuTurn()) {
+    if (clearPreview()) syncUI();
+    return;
+  }
+  const prev = previewMove(state, { board: b, cell: c });
+  ghostMove = { board: b, cell: c };
+  vanishPreview = prev.vanishes;
+  sendTargetBoard = prev.nextForced;
+  sendFreePreview = prev.nextForced === null;
+  claimPreviewMove = prev.claims ? { board: b, cell: c } : null;
+  syncUI();
+  if (prev.nextForced !== null && prev.nextForced !== b) {
+    animator.setPreviewArc(dom.cells[b][c], dom.boards[prev.nextForced], prev.claims, settings.skipAnim);
+  } else {
+    animator.clearPreviewArc();
+  }
+}
+
 function syncUI() {
   renderState(state, dom, {
     focusBoard,
@@ -328,14 +374,20 @@ function syncUI() {
     vanishPreview,
     sendTargetBoard,
     sendFreePreview,
+    claimPreviewMove,
+    lastMove,
     minimapCells,
   });
   renderMacroWinLine(winLine);
+  document.body.dataset.thinking = String(cpuThinking);
   sessionScoreEl.textContent = `Session X ${sessionScore.X} — ${sessionScore.O} O`;
   btnUndo.disabled = state.history.length === 0;
   btnReplayOpen.disabled = state.moveLog.length === 0;
   document.getElementById('btn-hint').disabled = state.winner !== null || isCpuTurn();
   macroGrid.setAttribute('aria-busy', String(cpuThinking));
+  if (!gameScreen.hidden) {
+    requestAnimationFrame(() => animator.updateActiveFrame(state.forced, state.winner !== null));
+  }
   winPanel.hidden = state.winner === null;
   if (state.winner !== null) {
     winTitle.textContent = `${state.winner} Wins (${state.mode === 'quick' ? 'Quick' : 'Classic'})`;
@@ -404,6 +456,9 @@ function submitMove(board, cell, fromCpu = false) {
   vanishPreview = null;
   sendTargetBoard = null;
   sendFreePreview = false;
+  claimPreviewMove = null;
+  lastMove = { board, cell };
+  animator.clearPreviewArc();
 
   const macroEvt = result.events.find((e) => e.type === 'macroWin');
   if (macroEvt) winLine = macroEvt.winLine;
@@ -471,8 +526,10 @@ function enterReplay() {
     replayScrubber.value = String(idx);
     replayLabel.textContent = `Move ${idx}/${total}`;
     btnReplayToggle.textContent = playing && idx < total ? 'Pause' : 'Play';
-    renderState(state, dom, { winLine, minimapCells });
+    const repLast = idx > 0 ? liveStateBackup?.moveLog?.[idx - 1] ?? null : null;
+    renderState(state, dom, { winLine, lastMove: repLast, minimapCells });
     renderMacroWinLine(winLine);
+    animator.updateActiveFrame(state.forced, state.winner !== null);
     if (repEvents.length) animator.play(repEvents, settings.skipAnim);
   });
   toggleReplayPlay();
@@ -506,19 +563,24 @@ function startNewMatch() {
   vanishPreview = null;
   sendTargetBoard = null;
   sendFreePreview = false;
+  claimPreviewMove = null;
+  lastMove = null;
   focusBoard = 4;
   focusCell = 4;
+  animator.clearPreviewArc();
   animator.resetMosaicColors();
   animator.clearParticles();
   if (!titleScreen.hidden) {
     switchScreen(titleScreen, gameScreen, 'game', () => {
       syncUI();
+      animator.playBoardWaveIn(settings.skipAnim);
       speak('start');
     });
   } else {
     document.body.dataset.screen = 'game';
     gameScreen.hidden = false;
     syncUI();
+    animator.playBoardWaveIn(settings.skipAnim);
     speak('start');
   }
 }
@@ -535,6 +597,9 @@ function handleUndo() {
   vanishPreview = null;
   sendTargetBoard = null;
   sendFreePreview = false;
+  claimPreviewMove = null;
+  lastMove = null;
+  animator.clearPreviewArc();
   animator.resetMosaicColors();
   syncUI();
 }
@@ -553,34 +618,11 @@ macroGrid.addEventListener('click', (e) => {
 macroGrid.addEventListener('pointerover', (e) => {
   const cellEl = e.target.closest('.cell');
   if (!cellEl) return;
-  const b = Number(cellEl.dataset.board);
-  const c = Number(cellEl.dataset.cell);
-  if (!isLegal(b, c)) {
-    if (ghostMove || vanishPreview || sendTargetBoard !== null || sendFreePreview) {
-      ghostMove = null;
-      vanishPreview = null;
-      sendTargetBoard = null;
-      sendFreePreview = false;
-      syncUI();
-    }
-    return;
-  }
-  const prev = previewMove(state, { board: b, cell: c });
-  ghostMove = { board: b, cell: c };
-  vanishPreview = prev.vanishes;
-  sendTargetBoard = prev.nextForced;
-  sendFreePreview = prev.nextForced === null;
-  syncUI();
+  applyPreview(Number(cellEl.dataset.board), Number(cellEl.dataset.cell));
 });
 
 macroGrid.addEventListener('pointerleave', () => {
-  if (ghostMove || vanishPreview || sendTargetBoard !== null || sendFreePreview) {
-    ghostMove = null;
-    vanishPreview = null;
-    sendTargetBoard = null;
-    sendFreePreview = false;
-    syncUI();
-  }
+  if (clearPreview()) syncUI();
 });
 
 // Subtle CSS 3D reactive parallax tilt (works on desktop cursor AND mobile touch drag)
@@ -659,7 +701,7 @@ document.addEventListener('keydown', (e) => {
         break;
       }
     }
-    syncUI();
+    applyPreview(focusBoard, focusCell);
     return;
   }
   if (key === 'ArrowRight' || key === 'ArrowLeft' || key === 'ArrowDown' || key === 'ArrowUp') {
@@ -678,7 +720,7 @@ document.addEventListener('keydown', (e) => {
     if (r < 0) { r = 2; br = (br + 2) % 3; }
     focusBoard = br * 3 + bc;
     focusCell = r * 3 + c;
-    syncUI();
+    applyPreview(focusBoard, focusCell);
     return;
   }
   if (key === 'Enter' || key === ' ') {
@@ -707,6 +749,8 @@ document.getElementById('btn-undo').addEventListener('click', handleUndo);
 document.getElementById('btn-title').addEventListener('click', () => {
   cancelPendingAi();
   exitReplay();
+  animator.clearPreviewArc();
+  animator.clearParticles();
   animator.resetMosaicColors();
   switchScreen(gameScreen, titleScreen, 'title');
 });

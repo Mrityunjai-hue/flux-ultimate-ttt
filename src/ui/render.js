@@ -192,13 +192,16 @@ export function buildMinimap(el) {
   });
 }
 
-/** Small live demo loop on the title screen illustrating the 3-mark vanish rule. */
-export function startTitleDemo(el) {
+/** Interactive live demo on the title screen (tap any empty cell to trigger vanish!). */
+export function startTitleDemo(el, onVanish = null) {
   if (!el) return () => {};
   el.innerHTML = '';
-  const demoCells = Array.from({ length: 9 }, () => {
-    const d = document.createElement('div');
+  const demoCells = Array.from({ length: 9 }, (_, i) => {
+    const d = document.createElement('button');
+    d.type = 'button';
     d.className = 'demo-cell';
+    d.dataset.demoCell = String(i);
+    d.setAttribute('aria-label', `Demo cell ${i + 1}`);
     el.append(d);
     return d;
   });
@@ -210,13 +213,15 @@ export function startTitleDemo(el) {
     { cell: 6, p: 'O' },
     { cell: 8, p: 'X' },
     { cell: 1, p: 'O' },
-    { cell: 3, p: 'X' }, // X's 4th move vanishes cell 0
-    { cell: 5, p: 'O' }, // O's 4th move vanishes cell 4
-    { cell: 7, p: 'X' }, // X's 4th move vanishes cell 2
+    { cell: 3, p: 'X' },
+    { cell: 5, p: 'O' },
+    { cell: 7, p: 'X' },
   ];
   const order = { X: [], O: [] };
   const marks = Array(9).fill(null);
   let step = 0;
+  let nextPlayer = 'O';
+  let userPausedUntil = 0;
 
   const paint = () => {
     for (let i = 0; i < 9; i++) {
@@ -235,20 +240,47 @@ export function startTitleDemo(el) {
     }
   };
 
-  // Seed initial 3 marks immediately so title screen looks alive on first paint
+  const placeDemo = (cellIdx, player, withParticles = false) => {
+    if (marks[cellIdx] !== null) return false;
+    marks[cellIdx] = player;
+    order[player].push(cellIdx);
+    let vanishedIdx = null;
+    if (order[player].length > 3) {
+      vanishedIdx = order[player].shift();
+      marks[vanishedIdx] = null;
+    }
+    paint();
+    if (withParticles && vanishedIdx !== null && onVanish) {
+      onVanish(demoCells[vanishedIdx], demoCells[cellIdx], player);
+    }
+    nextPlayer = player === 'X' ? 'O' : 'X';
+    return true;
+  };
+
+  // Seed initial 5 marks so title screen looks alive on first paint
   for (let i = 0; i < 5; i++) {
     const mv = script[step++];
-    marks[mv.cell] = mv.p;
-    order[mv.p].push(mv.cell);
+    placeDemo(mv.cell, mv.p, false);
   }
-  paint();
+
+  el.addEventListener('click', (e) => {
+    const btn = e.target.closest('.demo-cell');
+    if (!btn) return;
+    userPausedUntil = Date.now() + 3600;
+    const idx = Number(btn.dataset.demoCell);
+    if (!placeDemo(idx, nextPlayer, true)) {
+      btn.classList.remove('invalid');
+      void btn.offsetWidth;
+      btn.classList.add('invalid');
+    }
+  });
 
   const id = setInterval(() => {
     if (document.body.dataset.screen !== 'title') return;
     if (document.body.dataset.skipAnim === 'true') return;
+    if (Date.now() < userPausedUntil) return;
     const mv = script[step % script.length];
     step += 1;
-    // Reset cleanly if cell occupied
     if (marks[mv.cell] !== null) {
       marks.fill(null);
       order.X = [];
@@ -256,13 +288,7 @@ export function startTitleDemo(el) {
       paint();
       return;
     }
-    marks[mv.cell] = mv.p;
-    order[mv.p].push(mv.cell);
-    if (order[mv.p].length > 3) {
-      const old = order[mv.p].shift();
-      marks[old] = null;
-    }
-    paint();
+    placeDemo(mv.cell, mv.p, true);
   }, 1150);
 
   return () => clearInterval(id);
@@ -289,6 +315,8 @@ export function renderState(state, dom, opts = {}) {
     vanishPreview = null,
     sendTargetBoard = null,
     sendFreePreview = false,
+    claimPreviewMove = null,
+    lastMove = null,
     minimapCells = null,
   } = opts;
 
@@ -379,6 +407,14 @@ export function renderState(state, dom, opts = {}) {
 
       const isFocused = focusBoard === b && focusCell === c;
       cellEl.dataset.focused = String(isFocused);
+
+      const isLast = Boolean(lastMove && lastMove.board === b && lastMove.cell === c);
+      cellEl.dataset.lastMove = String(isLast);
+
+      const isClaimPreview = Boolean(
+        mark === null && claimPreviewMove && claimPreviewMove.board === b && claimPreviewMove.cell === c,
+      );
+      cellEl.dataset.claimPreview = String(isClaimPreview);
 
       // Update mark SVG only when mark or ghost status actually changed
       if (mark !== null) {

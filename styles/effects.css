@@ -261,6 +261,32 @@
   100% { transform: translateX(100%); }
 }
 
+@keyframes callout-flash {
+  0% { opacity: 0; transform: translate(-50%, -44%) scale(0.7); }
+  20% { opacity: 1; transform: translate(-50%, -50%) scale(1.08); }
+  75% { opacity: 1; transform: translate(-50%, -52%) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -58%) scale(0.95); }
+}
+
+@keyframes board-wave-in {
+  0% { opacity: 0; transform: scale(0.86) translateY(10px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+.board-wave-in {
+  animation: board-wave-in 380ms var(--ease-spring) var(--wave-delay, 0ms) both;
+}
+
+@keyframes macro-line-slash {
+  from { stroke-dashoffset: 420; opacity: 0.4; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+
+.macro-line-draw {
+  stroke-dasharray: 420;
+  animation: macro-line-slash 460ms var(--ease-glide) forwards;
+}
+
 /* Reduced motion & Skip animations toggle */
 @media (prefers-reduced-motion: reduce) {
   *,
