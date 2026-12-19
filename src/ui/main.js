@@ -18,6 +18,7 @@ import {
   renderState,
   renderMacroWinLine,
 } from './render.js';
+import { createAnimator } from './animate.js';
 
 // ── State ─────────────────────────────────────────────────────────────────────
 const settings = {
@@ -55,6 +56,7 @@ const btnReplayOpen = document.getElementById('btn-replay-open');
 
 const dom = buildBoardDom(macroGrid);
 buildMosaic(mosaicEl);
+const animator = createAnimator(document.getElementById('fx-canvas'), dom, macroGrid, mosaicEl);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 function showNotice(msg, ms = 2200) {
@@ -127,6 +129,7 @@ function submitMove(board, cell) {
     focusBoard = state.forced;
   }
   syncUI();
+  animator.play(result.events, settings.skipAnim);
   return true;
 }
 
@@ -138,7 +141,8 @@ function startNewMatch() {
   vanishPreview = null;
   focusBoard = 4;
   focusCell = 4;
-  mosaicEl.classList.remove('ripple-active');
+  animator.resetMosaicColors();
+  animator.clearParticles();
   document.body.dataset.screen = 'game';
   titleScreen.hidden = true;
   gameScreen.hidden = false;
@@ -153,7 +157,7 @@ function handleUndo() {
   hintMove = null;
   ghostMove = null;
   vanishPreview = null;
-  mosaicEl.classList.remove('ripple-active');
+  animator.resetMosaicColors();
   syncUI();
 }
 
