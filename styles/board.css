@@ -1,7 +1,7 @@
 /* FLUX — Macro grid, mini-boards, cells, marks, claimed tiles */
 .stage-wrap {
   position: relative;
-  width: min(calc(100vw - 16px), calc(100dvh - 230px), 620px);
+  width: min(calc(100vw - 16px), calc(100dvh - 184px), 660px);
   aspect-ratio: 1;
   perspective: 1100px;
   margin: 0 auto;
@@ -439,7 +439,9 @@ body[data-theme="mono"] .cell {
     width: 4px;
     height: 4px;
   }
-  .board-tag,
+  .board-tag {
+    display: none;
+  }
   .mini-board[data-send-target="true"][data-owner="null"]::before {
     font-size: 0.46rem;
     padding: 0 2px;

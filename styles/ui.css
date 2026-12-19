@@ -475,6 +475,8 @@
 
 /* ── Top HUD Bar (frosted glass matching open mosaic aesthetic) ────────────── */
 .top-bar {
+  position: relative;
+  overflow: hidden;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -484,8 +486,26 @@
   backdrop-filter: blur(12px);
   border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
   border-top: 3px solid var(--line);
-  padding: 8px 10px;
+  padding: 6px 10px;
   transition: border-color 220ms var(--ease-glide);
+}
+
+/* Shimmer bar along bottom edge of HUD while CPU thinks */
+.thinking-bar {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, var(--o), transparent);
+  opacity: 0;
+  transform: translateX(-100%);
+  pointer-events: none;
+}
+
+body[data-thinking="true"] .thinking-bar {
+  opacity: 1;
+  animation: thinking-slide 1.1s var(--ease-glide) infinite;
 }
 
 body[data-turn="X"] .top-bar {
@@ -639,20 +659,22 @@ body[data-turn="O"] .top-bar {
   letter-spacing: 0.05em;
 }
 
-/* ── Status row & banners ──────────────────────────────────────────────────── */
+/* ── Status row (fixed height slot so hovering never shifts the board) ─────── */
 .status-row {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  min-height: 36px;
-  padding: 4px 2px;
+  min-height: 28px;
+  padding: 2px 2px;
 }
 
 .status-line {
-  font-size: 0.88rem;
+  font-size: 0.86rem;
   color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-line .turn-x { color: var(--x); font-weight: 700; }
@@ -693,12 +715,17 @@ body[data-turn="O"] .top-bar {
   color: var(--orange);
 }
 
-/* ── Speech bubble (CPU personalities) ─────────────────────────────────────── */
+/* ── Floating speech bubble (zero dead vertical gap above board) ───────────── */
 .bubble-wrap {
-  min-height: 44px;
+  position: fixed;
+  top: max(12px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 45;
   display: flex;
   justify-content: center;
-  align-items: center;
+  pointer-events: none;
+  width: min(calc(100vw - 24px), 560px);
 }
 
 .speech-bubble {
@@ -749,24 +776,20 @@ body[data-turn="O"] .top-bar {
   border-color: color-mix(in srgb, var(--text) 18%, transparent);
 }
 
-/* ── Floating Win / Game Over overlay card inside stage-wrap ───────────────── */
+/* ── Non-overlapping Win / Game Over ribbon below board ────────────────────── */
 .win-panel {
-  position: absolute;
-  left: 50%;
-  bottom: 14px;
-  transform: translateX(-50%);
-  width: min(calc(100% - 24px), 420px);
-  z-index: 15;
+  width: min(100%, 560px);
+  margin: 2px auto 0;
   display: flex;
-  flex-direction: column;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
+  justify-content: space-between;
   gap: 10px;
-  background: color-mix(in srgb, var(--surface) 92%, transparent);
-  backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--surface) 84%, transparent);
+  backdrop-filter: blur(12px);
   border: 2px solid var(--text);
-  box-shadow: 0 12px 36px color-mix(in srgb, var(--bg) 80%, transparent);
-  padding: 14px 18px;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--bg) 65%, transparent);
+  padding: 10px 14px;
   animation: banner-in 260ms var(--ease-spring);
 }
 
@@ -777,7 +800,7 @@ body[data-turn="O"] .top-bar {
 
 .win-title {
   font-family: var(--font-display);
-  font-size: 1.35rem;
+  font-size: 1.25rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   animation: win-title-pop 420ms var(--ease-spring) both;
@@ -955,6 +978,11 @@ body[data-turn="O"] .top-bar {
 .swatch.pink { background: var(--pink); }
 .swatch.orange { background: var(--orange); }
 
+.legend-inline {
+  justify-content: flex-start;
+  gap: 10px;
+}
+
 /* ── Required Footer (never draw AWS logo) ─────────────────────────────────── */
 .site-footer {
   position: relative;
@@ -1027,7 +1055,7 @@ body[data-turn="O"] .top-bar {
       "board bar"
       "board status"
       "board banner"
-      "board bubble"
+      "board win"
       "board toolbar"
       "board replay";
     column-gap: 14px;
@@ -1041,7 +1069,7 @@ body[data-turn="O"] .top-bar {
   .top-bar { grid-area: bar; }
   .status-row { grid-area: status; }
   #overtime-banner, #notice-banner { grid-area: banner; }
-  .bubble-wrap { grid-area: bubble; justify-content: flex-start; }
+  .win-panel { grid-area: win; width: 100%; margin: 0; }
   .legend { display: none; }
   .toolbar { grid-area: toolbar; justify-content: flex-start; }
   .replay-bar { grid-area: replay; }

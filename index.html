@@ -141,6 +141,7 @@
             <span class="btn-label">Settings</span>
           </button>
         </div>
+        <div class="thinking-bar" aria-hidden="true"></div>
       </header>
 
       <div class="status-row">
@@ -158,9 +159,9 @@
       </div>
       <div id="notice-banner" class="banner notice" hidden role="status"></div>
 
-      <!-- CPU personality speech bubble -->
-      <div class="bubble-wrap">
-        <div id="speech-bubble" class="speech-bubble" role="status" aria-live="polite">
+      <!-- Floating CPU personality speech bubble (zero dead vertical gap) -->
+      <div class="bubble-wrap" aria-live="polite">
+        <div id="speech-bubble" class="speech-bubble" role="status">
           <span id="speech-tag" class="speech-tag">ROBO-X</span>
           <span id="speech-text"></span>
         </div>
@@ -169,24 +170,20 @@
       <!-- Macro 3x3 board -->
       <div id="stage-wrap" class="stage-wrap">
         <div id="macro-grid" class="macro-grid" role="grid" aria-label="Ultimate Tic Tac Toe board"></div>
+        <div id="active-frame" class="active-frame" aria-hidden="true"></div>
         <svg id="macro-win-svg" viewBox="0 0 300 300" aria-hidden="true">
           <line id="macro-win-line" x1="0" y1="0" x2="0" y2="0" hidden />
         </svg>
-        <!-- Floating game-over summary overlay (zero layout shift) -->
-        <div id="win-panel" class="win-panel" hidden>
-          <span id="win-title" class="win-title"></span>
-          <div class="win-actions">
-            <button id="btn-win-replay" type="button">Replay</button>
-            <button id="btn-win-rematch" class="btn-primary" type="button">Rematch</button>
-          </div>
-        </div>
+        <div id="callout-badge" class="callout-badge" hidden aria-live="polite"></div>
       </div>
 
-      <div class="legend" aria-hidden="true">
-        <span class="legend-item"><span class="swatch blue"></span>Active board</span>
-        <span class="legend-item"><span class="swatch send"></span>Send target</span>
-        <span class="legend-item"><span class="swatch pink"></span>Next to vanish</span>
-        <span class="legend-item"><span class="swatch orange"></span>Hint</span>
+      <!-- Non-overlapping win ribbon (keeps the full winning macro line visible) -->
+      <div id="win-panel" class="win-panel" hidden>
+        <span id="win-title" class="win-title"></span>
+        <div class="win-actions">
+          <button id="btn-win-replay" type="button">Replay</button>
+          <button id="btn-win-rematch" class="btn-primary" type="button">Rematch</button>
+        </div>
       </div>
 
       <!-- Controls -->
@@ -291,6 +288,16 @@
       <div class="settings-row">
         <label for="set-skip-anim">Skip animations</label>
         <input id="set-skip-anim" type="checkbox" />
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Visual Key</h3>
+      <div class="legend legend-inline">
+        <span class="legend-item"><span class="swatch blue"></span>Active board</span>
+        <span class="legend-item"><span class="swatch send"></span>Send target</span>
+        <span class="legend-item"><span class="swatch pink"></span>Next to vanish</span>
+        <span class="legend-item"><span class="swatch orange"></span>Hint</span>
       </div>
     </div>
 

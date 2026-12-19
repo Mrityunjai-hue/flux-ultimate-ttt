@@ -256,6 +256,11 @@
   pointer-events: none;
 }
 
+@keyframes thinking-slide {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+
 /* Reduced motion & Skip animations toggle */
 @media (prefers-reduced-motion: reduce) {
   *,
