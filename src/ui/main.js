@@ -10,7 +10,9 @@ import {
   previewMove,
   applyMove,
   undo,
+  WIN_LINES,
 } from '../engine/rules.js';
+import { pickLine } from '../ai/personalities.js';
 import {
   BOARD_NAMES,
   buildMosaic,
@@ -39,6 +41,7 @@ let vanishPreview = null;
 let focusBoard = 4;
 let focusCell = 4;
 let noticeTimer = null;
+let bubbleTimer = null;
 
 // CPU worker state
 let aiWorker = null;
@@ -59,6 +62,9 @@ const sessionScoreEl = document.getElementById('session-score');
 const noticeBanner = document.getElementById('notice-banner');
 const winPanel = document.getElementById('win-panel');
 const winTitle = document.getElementById('win-title');
+const speechBubble = document.getElementById('speech-bubble');
+const speechTag = document.getElementById('speech-tag');
+const speechText = document.getElementById('speech-text');
 const btnUndo = document.getElementById('btn-undo');
 const btnReplayOpen = document.getElementById('btn-replay-open');
 
@@ -74,6 +80,31 @@ function showNotice(msg, ms = 2200) {
   noticeTimer = setTimeout(() => {
     noticeBanner.hidden = true;
   }, ms);
+}
+
+function speak(trigger) {
+  if (!isCpuMode()) return;
+  const { name, text } = pickLine(settings.personality, trigger);
+  speechTag.textContent = name;
+  speechText.textContent = text;
+  speechBubble.classList.add('visible');
+  clearTimeout(bubbleTimer);
+  bubbleTimer = setTimeout(() => {
+    speechBubble.classList.remove('visible');
+  }, 2500);
+}
+
+function isPlayerNearWin() {
+  const xOwned = state.boards.filter((b) => b.owner === 'X').length;
+  if (state.mode === 'quick') return xOwned === 2;
+  return WIN_LINES.some((l) => {
+    const owners = l.map((i) => state.boards[i].owner);
+    return owners.filter((o) => o === 'X').length === 2 && owners.includes(null);
+  });
+}
+
+function cpuHasImmediateClaim() {
+  return legalMoves(state).some((m) => previewMove(state, m).claims);
 }
 
 function isLegal(board, cell) {
@@ -276,6 +307,23 @@ function submitMove(board, cell, fromCpu = false) {
   }
   syncUI();
   animator.play(result.events, settings.skipAnim);
+
+  // Personality reactions (only in CPU mode)
+  if (isCpuMode()) {
+    const claimEvt = result.events.find((e) => e.type === 'claim');
+    if (state.winner === 'O') {
+      speak('win');
+    } else if (state.winner === 'X') {
+      speak('loss');
+    } else if (claimEvt && claimEvt.player === 'O') {
+      speak('cpuClaim');
+    } else if (claimEvt && claimEvt.player === 'X') {
+      speak(isPlayerNearWin() ? 'nearLoss' : 'playerClaim');
+    } else if (!fromCpu && cpuHasImmediateClaim()) {
+      speak('blunder');
+    }
+  }
+
   if (isCpuTurn()) scheduleCpuMove();
   return true;
 }
@@ -295,6 +343,7 @@ function startNewMatch() {
   titleScreen.hidden = true;
   gameScreen.hidden = false;
   syncUI();
+  speak('start');
 }
 
 function handleUndo() {
