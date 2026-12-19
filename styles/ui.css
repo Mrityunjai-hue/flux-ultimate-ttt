@@ -473,15 +473,16 @@
   border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
 }
 
-/* ── Top HUD Bar ───────────────────────────────────────────────────────────── */
+/* ── Top HUD Bar (frosted glass matching open mosaic aesthetic) ────────────── */
 .top-bar {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  background: var(--surface);
-  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+  backdrop-filter: blur(12px);
+  border: 1px solid color-mix(in srgb, var(--text) 16%, transparent);
   border-top: 3px solid var(--line);
   padding: 8px 10px;
   transition: border-color 220ms var(--ease-glide);
@@ -704,7 +705,8 @@ body[data-turn="O"] .top-bar {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  background: var(--surface-raised);
+  background: color-mix(in srgb, var(--surface-raised) 74%, transparent);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--o);
   padding: 8px 14px;
   font-size: 0.82rem;
@@ -742,6 +744,9 @@ body[data-turn="O"] .top-bar {
   font-size: 0.8rem;
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  background: color-mix(in srgb, var(--surface) 66%, transparent);
+  backdrop-filter: blur(10px);
+  border-color: color-mix(in srgb, var(--text) 18%, transparent);
 }
 
 /* ── Floating Win / Game Over overlay card inside stage-wrap ───────────────── */
@@ -785,7 +790,8 @@ body[data-turn="O"] .top-bar {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  background: var(--surface);
+  background: color-mix(in srgb, var(--surface) 74%, transparent);
+  backdrop-filter: blur(12px);
   border: 1px solid var(--blue);
   padding: 10px 12px;
 }
@@ -825,8 +831,10 @@ body[data-turn="O"] .top-bar {
   bottom: 0;
   width: min(350px, 100vw);
   z-index: 60;
-  background: var(--surface);
-  border-left: 1px solid var(--line);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+  backdrop-filter: blur(16px);
+  border-left: 1px solid color-mix(in srgb, var(--text) 18%, transparent);
+  padding-bottom: max(20px, env(safe-area-inset-bottom));
   box-shadow: -12px 0 40px color-mix(in srgb, var(--bg) 75%, transparent);
   padding: 20px 16px;
   display: flex;
@@ -980,13 +988,62 @@ body[data-turn="O"] .top-bar {
   padding: 3px 10px;
 }
 
+/* Safe-area aware portrait mobile & thumb ergonomics */
 @media (max-width: 480px) {
-  .app { padding: 6px 6px 10px; gap: 6px; }
+  .app {
+    padding: max(6px, env(safe-area-inset-top)) 6px max(12px, env(safe-area-inset-bottom));
+    gap: 6px;
+  }
   .top-bar { padding: 6px 8px; gap: 6px; }
   .hud-stats { gap: 6px; font-size: 0.78rem; }
   .progress-track { width: 40px; }
   .status-line { font-size: 0.78rem; }
   .hud-actions .btn-label { display: none; }
-  .toolbar button { padding: 0 9px; font-size: 0.72rem; gap: 4px; }
-  .icon-btn svg { width: 14px; height: 14px; }
+  .toolbar {
+    width: 100%;
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 5px;
+  }
+  .toolbar button {
+    min-height: 46px;
+    padding: 0 4px;
+    font-size: 0.64rem;
+    gap: 3px;
+    flex-direction: column;
+  }
+  .icon-btn svg { width: 15px; height: 15px; }
+  .site-footer {
+    padding-bottom: max(18px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Landscape mobile: side-by-side board & controls so rotated phones stay spacious */
+@media (max-height: 560px) and (orientation: landscape) {
+  #game-screen:not([hidden]) {
+    display: grid;
+    grid-template-columns: auto minmax(260px, 1fr);
+    grid-template-areas:
+      "board bar"
+      "board status"
+      "board banner"
+      "board bubble"
+      "board toolbar"
+      "board replay";
+    column-gap: 14px;
+    row-gap: 6px;
+    align-items: start;
+  }
+  .stage-wrap {
+    grid-area: board;
+    width: min(calc(100dvh - 54px), 44vw);
+  }
+  .top-bar { grid-area: bar; }
+  .status-row { grid-area: status; }
+  #overtime-banner, #notice-banner { grid-area: banner; }
+  .bubble-wrap { grid-area: bubble; justify-content: flex-start; }
+  .legend { display: none; }
+  .toolbar { grid-area: toolbar; justify-content: flex-start; }
+  .replay-bar { grid-area: replay; }
+  .site-footer { display: none; }
 }

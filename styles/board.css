@@ -19,6 +19,7 @@
   transform-style: preserve-3d;
   transform: rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) scale(var(--win-scale, 1));
   transition: transform 260ms var(--ease-glide);
+  filter: drop-shadow(0 20px 36px color-mix(in srgb, var(--bg) 70%, transparent));
   will-change: transform;
   z-index: 2;
 }
@@ -53,6 +54,14 @@
   transform: translateZ(10px) scale(1.022);
   opacity: 1;
   z-index: 3;
+}
+
+body[data-turn="X"] .mini-board[data-active="true"] {
+  box-shadow: var(--glow-blue), 0 0 28px color-mix(in srgb, var(--x) 22%, transparent);
+}
+
+body[data-turn="O"] .mini-board[data-active="true"] {
+  box-shadow: var(--glow-blue), 0 0 28px color-mix(in srgb, var(--o) 22%, transparent);
 }
 
 .mini-board[data-active="false"][data-owner="null"] {
@@ -407,6 +416,11 @@ body[data-board-style="glass"] .cell {
 body[data-theme="mono"] .mini-board,
 body[data-theme="mono"] .cell {
   border-width: 1.5px;
+}
+
+/* Subtle frosted polish for in-game mini-boards in default/soft modes */
+.mini-board {
+  box-shadow: inset 0 1px 0 color-mix(in srgb, var(--text) 6%, transparent);
 }
 
 /* Keep small phones (360px) sharp with zero overflow */

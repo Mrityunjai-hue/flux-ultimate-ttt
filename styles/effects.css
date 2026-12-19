@@ -236,6 +236,26 @@
   100% { opacity: 1; transform: scale(1) translateY(0); }
 }
 
+/* Smooth Title <-> Game screen choreography */
+@keyframes screen-in {
+  from { opacity: 0; transform: translateY(14px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes screen-out {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(-10px) scale(0.985); }
+}
+
+.screen-entering {
+  animation: screen-in 320ms var(--ease-spring) both;
+}
+
+.screen-leaving {
+  animation: screen-out 180ms var(--ease-glide) both;
+  pointer-events: none;
+}
+
 /* Reduced motion & Skip animations toggle */
 @media (prefers-reduced-motion: reduce) {
   *,

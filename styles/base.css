@@ -90,7 +90,7 @@ h3 {
   border: 0;
 }
 
-/* 5x5 diagonal-wave mosaic backdrop (vivid on title, calm during play) */
+/* 5x5 diagonal-wave mosaic backdrop (vivid on title, atmospheric during play) */
 .mosaic {
   position: fixed;
   inset: 0;
@@ -102,7 +102,7 @@ h3 {
   background: var(--bg);
   pointer-events: none;
   z-index: 0;
-  opacity: 0.16;
+  opacity: 0.28;
   transition: opacity 550ms var(--ease-glide);
 }
 
@@ -111,7 +111,7 @@ body[data-screen="title"] .mosaic {
 }
 
 body[data-won="true"] .mosaic {
-  opacity: 0.68;
+  opacity: 0.72;
 }
 
 .mosaic-tile {

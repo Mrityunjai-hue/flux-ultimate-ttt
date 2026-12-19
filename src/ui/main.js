@@ -115,6 +115,37 @@ startTitleDemo(document.getElementById('title-demo'));
 const animator = createAnimator(document.getElementById('fx-canvas'), dom, macroGrid, mosaicEl);
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
+function buzz(pattern) {
+  if (settings.skipAnim || !settings.soundOn) return;
+  if (typeof navigator !== 'undefined' && typeof navigator.vibrate === 'function') {
+    try { navigator.vibrate(pattern); } catch { /* ignore blocked vibration */ }
+  }
+}
+
+let transitionTimer = null;
+function switchScreen(fromEl, toEl, nextScreenName, afterFn) {
+  clearTimeout(transitionTimer);
+  if (settings.skipAnim) {
+    fromEl.hidden = true;
+    toEl.hidden = false;
+    document.body.dataset.screen = nextScreenName;
+    if (afterFn) afterFn();
+    return;
+  }
+  fromEl.classList.remove('screen-entering');
+  fromEl.classList.add('screen-leaving');
+  transitionTimer = setTimeout(() => {
+    fromEl.hidden = true;
+    fromEl.classList.remove('screen-leaving');
+    document.body.dataset.screen = nextScreenName;
+    toEl.hidden = false;
+    toEl.classList.remove('screen-entering');
+    void toEl.offsetWidth;
+    toEl.classList.add('screen-entering');
+    if (afterFn) afterFn();
+  }, 160);
+}
+
 function showNotice(msg, ms = 2200) {
   clearTimeout(noticeTimer);
   noticeBanner.textContent = msg;
@@ -304,6 +335,7 @@ function syncUI() {
   btnUndo.disabled = state.history.length === 0;
   btnReplayOpen.disabled = state.moveLog.length === 0;
   document.getElementById('btn-hint').disabled = state.winner !== null || isCpuTurn();
+  macroGrid.setAttribute('aria-busy', String(cpuThinking));
   winPanel.hidden = state.winner === null;
   if (state.winner !== null) {
     winTitle.textContent = `${state.winner} Wins (${state.mode === 'quick' ? 'Quick' : 'Classic'})`;
@@ -317,6 +349,7 @@ function shakeInvalid(board, cell) {
   cellEl.classList.remove('invalid');
   void cellEl.offsetWidth;
   cellEl.classList.add('invalid');
+  buzz([18, 28, 18]);
   const reason =
     state.winner !== null
       ? 'Match is over — press Rematch.'
@@ -384,6 +417,16 @@ function submitMove(board, cell, fromCpu = false) {
   syncUI();
   animator.play(result.events, settings.skipAnim);
   sound.playEvents(result.events, state);
+  // Subtle mobile haptics synced to engine event types
+  if (result.events.some((e) => e.type === 'macroWin' || (e.type === 'stall' && e.winner))) {
+    buzz([35, 30, 35, 30, 60]);
+  } else if (result.events.some((e) => e.type === 'claim')) {
+    buzz([20, 28, 36]);
+  } else if (result.events.some((e) => e.type === 'vanish')) {
+    buzz([14, 22, 10]);
+  } else {
+    buzz(9);
+  }
 
   // One-time guided tooltips
   if (!fromCpu && state.moves === 1) {
@@ -467,11 +510,17 @@ function startNewMatch() {
   focusCell = 4;
   animator.resetMosaicColors();
   animator.clearParticles();
-  document.body.dataset.screen = 'game';
-  titleScreen.hidden = true;
-  gameScreen.hidden = false;
-  syncUI();
-  speak('start');
+  if (!titleScreen.hidden) {
+    switchScreen(titleScreen, gameScreen, 'game', () => {
+      syncUI();
+      speak('start');
+    });
+  } else {
+    document.body.dataset.screen = 'game';
+    gameScreen.hidden = false;
+    syncUI();
+    speak('start');
+  }
 }
 
 function handleUndo() {
@@ -479,6 +528,7 @@ function handleUndo() {
   cancelPendingAi();
   const plies = settings.opponent === 'local' ? 1 : state.current === 'O' ? 1 : 2;
   state = undo(state, plies);
+  buzz(12);
   winLine = null;
   hintMove = null;
   ghostMove = null;
@@ -658,9 +708,7 @@ document.getElementById('btn-title').addEventListener('click', () => {
   cancelPendingAi();
   exitReplay();
   animator.resetMosaicColors();
-  document.body.dataset.screen = 'title';
-  gameScreen.hidden = true;
-  titleScreen.hidden = false;
+  switchScreen(gameScreen, titleScreen, 'title');
 });
 document.getElementById('btn-hint').addEventListener('click', requestHint);
 
