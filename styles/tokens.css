@@ -45,3 +45,62 @@
   /* Radii — hard edges */
   --radius: 0px;
 }
+
+/* ── Customizable Board Themes (all hex values remain in tokens.css) ───────── */
+body[data-theme="blueprint"] {
+  --bg: #051324;
+  --surface: #0a1f38;
+  --surface-raised: #0f2b4d;
+  --line: #214a75;
+  --text: #eef6ff;
+  --muted: #8fb0d4;
+  --x: #38d9ff;
+  --o: #ffb020;
+  --pink: #ff5fa2;
+  --orange: #ffb020;
+  --blue: #38d9ff;
+  --glow-blue: 0 0 0 2px var(--blue), 0 0 22px color-mix(in srgb, var(--blue) 45%, transparent);
+  --glow-x: 0 0 14px color-mix(in srgb, var(--x) 65%, transparent);
+  --glow-o: 0 0 14px color-mix(in srgb, var(--o) 65%, transparent);
+}
+
+body[data-theme="ember"] {
+  --bg: #0c090a;
+  --surface: #161012;
+  --surface-raised: #20171a;
+  --line: #3d282e;
+  --text: #fff5f0;
+  --muted: #b89a9e;
+  --x: #ff7a1a;
+  --o: #ff4f8b;
+  --pink: #ffd166;
+  --orange: #ff7a1a;
+  --blue: #ff9b42;
+  --glow-blue: 0 0 0 2px var(--blue), 0 0 22px color-mix(in srgb, var(--blue) 45%, transparent);
+  --glow-x: 0 0 14px color-mix(in srgb, var(--x) 65%, transparent);
+  --glow-o: 0 0 14px color-mix(in srgb, var(--o) 65%, transparent);
+}
+
+body[data-theme="mono"] {
+  --bg: #000000;
+  --surface: #0a0a0a;
+  --surface-raised: #141414;
+  --line: #474752;
+  --text: #ffffff;
+  --muted: #b3b3bf;
+  --x: #ffffff;
+  --o: #6ce04b;
+  --pink: #ff4f8b;
+  --orange: #ff7a1a;
+  --blue: #ffffff;
+  --glow-blue: 0 0 0 2px var(--blue), 0 0 18px color-mix(in srgb, var(--blue) 35%, transparent);
+}
+
+/* ── Customizable Tile Styles ──────────────────────────────────────────────── */
+body[data-board-style="soft"] {
+  --radius: 8px;
+}
+
+body[data-board-style="glass"] {
+  --radius: 6px;
+}

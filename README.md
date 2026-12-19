@@ -31,6 +31,17 @@ node --test
   - **Quick:** first player to claim any 3 mini-boards wins.
 - **End conditions:** if all 9 boards are claimed or the **60-move stall cap** is reached, more claimed boards wins. If tied at 60 moves, **Overtime** starts and the next claim wins.
 
+## Deploy (Netlify)
+
+FLUX needs no build step. `netlify.toml` is preconfigured with `publish = "."`.
+
+- **Netlify Drop:** drag `F:\TicTacToe` onto <https://app.netlify.com/drop>
+- **CLI:**
+  ```powershell
+  npx --yes netlify-cli deploy --prod --dir=.
+  ```
+- **Git:** push to GitHub, then connect the repo in Netlify (build command: blank, publish directory: `.`).
+
 ## Controls
 
 - **Mouse / Touch:** hover (or focus) to preview your mark and which mark would vanish in pink; click/tap to place.

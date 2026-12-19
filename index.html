@@ -13,7 +13,7 @@
   <link rel="stylesheet" href="styles/effects.css" />
   <link rel="stylesheet" href="styles/ui.css" />
 </head>
-<body data-screen="title" data-free-choice="true">
+<body data-screen="title" data-free-choice="true" data-theme="builder" data-board-style="sharp">
   <!-- Non-module file:// guard: ES modules and Web Workers require HTTP -->
   <div id="file-overlay" class="file-overlay" hidden>
     <h1>Local Server Required</h1>
@@ -72,6 +72,15 @@
             <option value="sarcastic-robot">Sarcastic Robot</option>
             <option value="dramatic-rival">Dramatic Rival</option>
             <option value="calm-monk">Calm Monk</option>
+          </select>
+        </label>
+        <label class="field">
+          Board Design
+          <select id="title-theme">
+            <option value="builder">Builder Neon</option>
+            <option value="blueprint">Midnight Blueprint</option>
+            <option value="ember">Solar Ember</option>
+            <option value="mono">High-Contrast Mono</option>
           </select>
         </label>
       </div>
@@ -230,6 +239,27 @@
           <option value="sarcastic-robot">Sarcastic Robot</option>
           <option value="dramatic-rival">Dramatic Rival</option>
           <option value="calm-monk">Calm Monk</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Board Design</h3>
+      <div class="settings-row">
+        <label for="set-theme">Theme</label>
+        <select id="set-theme">
+          <option value="builder">Builder Neon</option>
+          <option value="blueprint">Midnight Blueprint</option>
+          <option value="ember">Solar Ember</option>
+          <option value="mono">High-Contrast Mono</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label for="set-board-style">Tile style</label>
+        <select id="set-board-style">
+          <option value="sharp">Sharp (0px)</option>
+          <option value="soft">Rounded (8px)</option>
+          <option value="glass">Glass (frosted)</option>
         </select>
       </div>
     </div>

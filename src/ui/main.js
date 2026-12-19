@@ -38,10 +38,22 @@ const settings = {
   mode: 'classic',
   opponent: 'cpu-medium',
   personality: 'sarcastic-robot',
+  theme: 'builder',
+  boardStyle: 'sharp',
   soundOn: true,
   volume: 0.4,
   skipAnim: false,
 };
+
+// Restore saved board design safely
+try {
+  const savedTheme = localStorage.getItem('flux-theme');
+  const savedStyle = localStorage.getItem('flux-board-style');
+  if (['builder', 'blueprint', 'ember', 'mono'].includes(savedTheme)) settings.theme = savedTheme;
+  if (['sharp', 'soft', 'glass'].includes(savedStyle)) settings.boardStyle = savedStyle;
+} catch {
+  // localStorage unavailable — keep defaults
+}
 
 const sessionScore = { X: 0, O: 0 };
 let state = createGame(settings.mode);
@@ -314,6 +326,17 @@ function syncSettingsControls() {
   document.getElementById('set-mode').value = settings.mode;
   document.getElementById('set-opponent').value = settings.opponent;
   document.getElementById('set-personality').value = settings.personality;
+  document.getElementById('set-theme').value = settings.theme;
+  document.getElementById('title-theme').value = settings.theme;
+  document.getElementById('set-board-style').value = settings.boardStyle;
+  document.body.dataset.theme = settings.theme;
+  document.body.dataset.boardStyle = settings.boardStyle;
+  try {
+    localStorage.setItem('flux-theme', settings.theme);
+    localStorage.setItem('flux-board-style', settings.boardStyle);
+  } catch {
+    // ignore storage errors
+  }
   document.getElementById('set-sound').checked = settings.soundOn;
   document.getElementById('set-volume').value = String(settings.volume);
   document.getElementById('set-skip-anim').checked = settings.skipAnim;
@@ -578,8 +601,13 @@ document.getElementById('btn-start').addEventListener('click', () => {
   settings.mode = document.getElementById('title-mode').value;
   settings.opponent = document.getElementById('title-opponent').value;
   settings.personality = document.getElementById('title-personality').value;
+  settings.theme = document.getElementById('title-theme').value;
   syncSettingsControls();
   startNewMatch();
+});
+document.getElementById('title-theme').addEventListener('change', (e) => {
+  settings.theme = e.target.value;
+  syncSettingsControls();
 });
 document.getElementById('btn-rematch').addEventListener('click', startNewMatch);
 document.getElementById('btn-win-rematch').addEventListener('click', startNewMatch);
@@ -626,6 +654,14 @@ document.getElementById('set-personality').addEventListener('change', (e) => {
   settings.personality = e.target.value;
   document.getElementById('title-personality').value = settings.personality;
   if (isCpuMode()) speak('start');
+});
+document.getElementById('set-theme').addEventListener('change', (e) => {
+  settings.theme = e.target.value;
+  syncSettingsControls();
+});
+document.getElementById('set-board-style').addEventListener('change', (e) => {
+  settings.boardStyle = e.target.value;
+  syncSettingsControls();
 });
 document.getElementById('set-sound').addEventListener('change', (e) => {
   sound.init();
