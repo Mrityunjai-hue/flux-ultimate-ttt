@@ -53,6 +53,9 @@
   background: transparent;
   border: 0;
   box-shadow: none;
+  transform: perspective(900px) rotateX(var(--hero-tilt-x, 0deg)) rotateY(var(--hero-tilt-y, 0deg));
+  transition: transform 240ms var(--ease-glide);
+  will-change: transform;
 }
 
 .hero-spectrum {
@@ -61,6 +64,7 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   margin: 0 auto 2px;
+  animation: spectrum-in 480ms var(--ease-spring) both;
 }
 
 .hero-spectrum .seg-x { background: var(--x); }
@@ -92,12 +96,14 @@
   background: var(--text);
   color: var(--bg);
   padding: 4px 10px;
+  animation: badge-in-left 420ms var(--ease-spring) 80ms both;
 }
 
 .eyebrow-accent {
   background: var(--o);
   color: var(--bg);
   padding: 4px 10px;
+  animation: badge-in-right 420ms var(--ease-spring) 140ms both;
 }
 
 .title-heading {
@@ -106,41 +112,65 @@
   letter-spacing: -0.05em;
   color: var(--text);
   text-shadow: 0 6px 28px color-mix(in srgb, var(--bg) 82%, transparent);
+  animation: title-rise 520ms var(--ease-spring) 120ms both,
+             title-float 4.8s ease-in-out 720ms infinite;
+  will-change: transform, opacity;
+  cursor: default;
+}
+
+.title-heading:hover {
+  animation-play-state: running;
+  transform: scale(1.045);
 }
 
 .title-sub {
   font-family: var(--font-mono);
   font-size: clamp(0.82rem, 2.2vw, 0.96rem);
   color: var(--text);
-  opacity: 0.9;
+  opacity: 0.92;
   max-width: 460px;
   line-height: 1.5;
-  text-shadow: 0 2px 14px color-mix(in srgb, var(--bg) 90%, transparent);
+  text-shadow: 0 2px 16px color-mix(in srgb, var(--bg) 94%, transparent);
+  animation: fade-up 460ms var(--ease-glide) 220ms both;
 }
 
 .btn-start-hero {
   box-shadow: 5px 5px 0 var(--o);
   min-width: 210px;
   margin-top: 2px;
+  animation: fade-up 480ms var(--ease-spring) 420ms both,
+             start-pulse 3.2s ease-in-out 1.1s infinite;
 }
 
 .btn-start-hero:hover:not(:disabled) {
-  transform: translate(-2px, -2px);
+  animation: none;
+  transform: translate(-2px, -2px) scale(1.02);
   box-shadow: 7px 7px 0 var(--o);
 }
 
 .btn-start-hero:active:not(:disabled) {
-  transform: translate(3px, 3px);
+  animation: none;
+  transform: translate(3px, 3px) scale(0.97);
   box-shadow: 2px 2px 0 var(--o);
 }
 
 @media (max-width: 480px) {
   .title-hero {
     padding: 4px 6px 12px;
-    gap: 14px;
+    gap: 13px;
   }
   .hero-spectrum {
     width: min(200px, 75%);
+  }
+  .title-config {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+  }
+  .title-config .cselect {
+    min-width: 0;
+    width: 100%;
   }
 }
 
@@ -157,15 +187,27 @@
   text-transform: uppercase;
   padding: 4px 10px;
   border: 1px solid var(--line);
-  background: var(--surface);
+  background: color-mix(in srgb, var(--bg) 48%, transparent);
+  backdrop-filter: blur(6px);
   color: var(--text);
+  transition: transform 180ms var(--ease-spring), opacity 180ms var(--ease-glide);
+  animation: chip-pop 380ms var(--ease-spring) both;
+}
+
+.chip:nth-child(1) { animation-delay: 260ms; }
+.chip:nth-child(2) { animation-delay: 320ms; }
+.chip:nth-child(3) { animation-delay: 380ms; }
+
+.chip:hover,
+.chip:active {
+  transform: translateY(-2px) scale(1.05);
 }
 
 .chip.x { border-color: var(--x); color: var(--x); }
 .chip.o { border-color: var(--o); color: var(--o); }
 .chip.pink { border-color: var(--pink); color: var(--pink); }
 
-/* Live vanishing-mark demo grid on title screen */
+/* Live vanishing-mark demo grid on title screen (translucent glass) */
 .title-demo {
   width: 138px;
   height: 138px;
@@ -174,14 +216,22 @@
   grid-template-rows: repeat(3, 1fr);
   gap: 3px;
   padding: 6px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  box-shadow: 0 0 28px color-mix(in srgb, var(--x) 18%, transparent);
+  background: color-mix(in srgb, var(--bg) 46%, transparent);
+  backdrop-filter: blur(8px);
+  border: 1px solid color-mix(in srgb, var(--text) 28%, transparent);
+  box-shadow: 0 0 28px color-mix(in srgb, var(--x) 22%, transparent);
+  animation: fade-up 460ms var(--ease-spring) 300ms both;
+  transition: transform 220ms var(--ease-spring);
+}
+
+.title-demo:hover,
+.title-demo:active {
+  transform: scale(1.06);
 }
 
 .demo-cell {
-  background: var(--bg);
-  border: 1px solid var(--line);
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  border: 1px solid color-mix(in srgb, var(--line) 85%, transparent);
   display: grid;
   place-items: center;
   position: relative;
@@ -197,15 +247,27 @@
   animation: vanish-flicker 0.9s ease-in-out infinite;
 }
 
+/* Transparent borderless dropdown row floating straight over the mosaic */
 .title-config {
   display: flex;
   flex-wrap: wrap;
   justify-content: center;
   gap: 10px;
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  background: transparent;
+  border: 0;
+  padding: 4px 0;
+  animation: fade-up 460ms var(--ease-glide) 360ms both;
+}
+
+.title-config .cselect-trigger {
+  background: color-mix(in srgb, var(--bg) 52%, transparent);
   backdrop-filter: blur(10px);
-  border: 1px solid color-mix(in srgb, var(--text) 24%, transparent);
-  padding: 12px;
+  border-color: color-mix(in srgb, var(--text) 30%, transparent);
+}
+
+.title-config .field {
+  color: var(--text);
+  text-shadow: 0 1px 8px color-mix(in srgb, var(--bg) 95%, transparent);
 }
 
 .field {
@@ -713,6 +775,7 @@ body[data-turn="O"] .top-bar {
   font-size: 1.35rem;
   font-weight: 700;
   letter-spacing: 0.02em;
+  animation: win-title-pop 420ms var(--ease-spring) both;
 }
 
 /* ── Replay scrubber bar ───────────────────────────────────────────────────── */

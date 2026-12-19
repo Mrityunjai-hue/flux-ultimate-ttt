@@ -533,19 +533,54 @@ macroGrid.addEventListener('pointerleave', () => {
   }
 });
 
-// Subtle CSS 3D cursor parallax tilt
+// Subtle CSS 3D reactive parallax tilt (works on desktop cursor AND mobile touch drag)
 stageWrap.addEventListener('pointermove', (e) => {
-  if (settings.skipAnim || e.pointerType === 'touch') return;
+  if (settings.skipAnim) return;
   const rect = stageWrap.getBoundingClientRect();
   const nx = (e.clientX - rect.left) / rect.width - 0.5;
   const ny = (e.clientY - rect.top) / rect.height - 0.5;
-  macroGrid.style.setProperty('--tilt-x', `${(-ny * 5).toFixed(2)}deg`);
-  macroGrid.style.setProperty('--tilt-y', `${(nx * 5).toFixed(2)}deg`);
+  const strength = e.pointerType === 'touch' ? 7 : 5;
+  macroGrid.style.setProperty('--tilt-x', `${(-ny * strength).toFixed(2)}deg`);
+  macroGrid.style.setProperty('--tilt-y', `${(nx * strength).toFixed(2)}deg`);
 });
 
-stageWrap.addEventListener('pointerleave', () => {
+const resetStageTilt = () => {
   macroGrid.style.setProperty('--tilt-x', '0deg');
   macroGrid.style.setProperty('--tilt-y', '0deg');
+};
+stageWrap.addEventListener('pointerleave', resetStageTilt);
+stageWrap.addEventListener('pointerup', resetStageTilt);
+stageWrap.addEventListener('pointercancel', resetStageTilt);
+
+// Reactive title-screen hero parallax (desktop cursor + mobile touch)
+const titleHero = titleScreen.querySelector('.title-hero');
+if (titleHero) {
+  titleScreen.addEventListener('pointermove', (e) => {
+    if (settings.skipAnim) return;
+    const rect = titleScreen.getBoundingClientRect();
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    const strength = e.pointerType === 'touch' ? 8 : 5;
+    titleHero.style.setProperty('--hero-tilt-x', `${(-ny * strength).toFixed(2)}deg`);
+    titleHero.style.setProperty('--hero-tilt-y', `${(nx * strength).toFixed(2)}deg`);
+  });
+  const resetHeroTilt = () => {
+    titleHero.style.setProperty('--hero-tilt-x', '0deg');
+    titleHero.style.setProperty('--hero-tilt-y', '0deg');
+  };
+  titleScreen.addEventListener('pointerleave', resetHeroTilt);
+  titleScreen.addEventListener('pointerup', resetHeroTilt);
+  titleScreen.addEventListener('pointercancel', resetHeroTilt);
+}
+
+// Universal tactile tap bounce (desktop + mobile touch feedback)
+document.addEventListener('pointerdown', (e) => {
+  if (settings.skipAnim) return;
+  const el = e.target.closest('.chip, .title-demo, .icon-btn, .cselect-trigger');
+  if (!el || el.disabled) return;
+  el.classList.remove('tap-pop');
+  void el.offsetWidth;
+  el.classList.add('tap-pop');
 });
 
 // Keyboard navigation: Arrows, Tab, Enter/Space, U

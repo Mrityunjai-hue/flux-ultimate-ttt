@@ -176,6 +176,66 @@
   animation: status-tick 210ms var(--ease-glide);
 }
 
+/* ── Title screen & kinetic text animations (transform & opacity only) ────── */
+@keyframes spectrum-in {
+  from { opacity: 0; transform: scaleX(0); }
+  to { opacity: 1; transform: scaleX(1); }
+}
+
+@keyframes badge-in-left {
+  from { opacity: 0; transform: translateX(-18px) scale(0.92); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes badge-in-right {
+  from { opacity: 0; transform: translateX(18px) scale(0.92); }
+  to { opacity: 1; transform: translateX(0) scale(1); }
+}
+
+@keyframes title-rise {
+  0% { opacity: 0; transform: translateY(22px) scale(0.88); }
+  70% { opacity: 1; transform: translateY(-4px) scale(1.03); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes title-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-5px) scale(1.015); }
+}
+
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes chip-pop {
+  0% { opacity: 0; transform: translateY(10px) scale(0.82); }
+  75% { opacity: 1; transform: translateY(-2px) scale(1.05); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes start-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.035); }
+}
+
+@keyframes tap-bounce {
+  0% { transform: scale(1); }
+  35% { transform: scale(0.93); }
+  75% { transform: scale(1.04); }
+  100% { transform: scale(1); }
+}
+
+.tap-pop {
+  animation: tap-bounce 260ms var(--ease-spring);
+}
+
+@keyframes win-title-pop {
+  0% { opacity: 0; transform: scale(0.76) translateY(8px); }
+  70% { opacity: 1; transform: scale(1.06) translateY(-2px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
 /* Reduced motion & Skip animations toggle */
 @media (prefers-reduced-motion: reduce) {
   *,
