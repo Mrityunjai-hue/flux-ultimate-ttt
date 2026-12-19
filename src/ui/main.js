@@ -40,6 +40,14 @@ let focusBoard = 4;
 let focusCell = 4;
 let noticeTimer = null;
 
+// CPU worker state
+let aiWorker = null;
+let aiReqId = 0;
+let aiTimeout = null;
+let thinkTimer = null;
+let cpuThinking = false;
+let workerFailed = false;
+
 // ── DOM refs ──────────────────────────────────────────────────────────────────
 const mosaicEl = document.getElementById('mosaic');
 const titleScreen = document.getElementById('title-screen');
@@ -72,6 +80,140 @@ function isLegal(board, cell) {
   return legalMoves(state).some((m) => m.board === board && m.cell === cell);
 }
 
+function isCpuMode() {
+  return settings.opponent !== 'local';
+}
+
+function isCpuTurn() {
+  return isCpuMode() && state.winner === null && state.current === 'O';
+}
+
+function cancelPendingAi() {
+  aiReqId += 1;
+  clearTimeout(aiTimeout);
+  clearTimeout(thinkTimer);
+  cpuThinking = false;
+}
+
+function getWorker() {
+  if (workerFailed) return null;
+  if (aiWorker) return aiWorker;
+  try {
+    aiWorker = new Worker(new URL('../ai/worker.js', import.meta.url), { type: 'module' });
+    aiWorker.onerror = () => {
+      workerFailed = true;
+      aiWorker = null;
+      showNotice('CPU worker unavailable — using quick fallback.', 2800);
+    };
+  } catch {
+    workerFailed = true;
+    showNotice('CPU worker unavailable — using quick fallback.', 2800);
+    return null;
+  }
+  return aiWorker;
+}
+
+function randomLegalMove() {
+  const moves = legalMoves(state);
+  return moves.length ? moves[Math.floor(Math.random() * moves.length)] : null;
+}
+
+function packState(s) {
+  return {
+    boards: s.boards,
+    current: s.current,
+    forced: s.forced,
+    moves: s.moves,
+    mode: s.mode,
+    winner: s.winner,
+    overtime: s.overtime,
+    history: [],
+    moveLog: [],
+  };
+}
+
+function scheduleCpuMove() {
+  if (!isCpuTurn()) return;
+  cancelPendingAi();
+  cpuThinking = true;
+  const myReq = aiReqId;
+  const startTs = performance.now();
+  const minDelay = 400 + Math.random() * 400; // 0.4–0.8s think feel
+  syncUI();
+
+  const applyWithDelay = (move) => {
+    if (myReq !== aiReqId || !isCpuTurn()) return;
+    const wait = Math.max(0, minDelay - (performance.now() - startTs));
+    thinkTimer = setTimeout(() => {
+      if (myReq !== aiReqId || !isCpuTurn()) return;
+      cpuThinking = false;
+      const chosen = move && isLegal(move.board, move.cell) ? move : randomLegalMove();
+      if (chosen) submitMove(chosen.board, chosen.cell, true);
+    }, wait);
+  };
+
+  const w = getWorker();
+  if (!w) {
+    applyWithDelay(randomLegalMove());
+    return;
+  }
+
+  aiTimeout = setTimeout(() => {
+    if (myReq !== aiReqId || !isCpuTurn()) return;
+    showNotice('CPU timed out — playing fallback move.', 2400);
+    applyWithDelay(randomLegalMove());
+  }, 2000);
+
+  w.onmessage = (ev) => {
+    const data = ev.data || {};
+    if (data.reqId !== myReq) return;
+    if (data.type === 'move') {
+      clearTimeout(aiTimeout);
+      applyWithDelay(data.move);
+    } else if (data.type === 'hint' && data.move) {
+      clearTimeout(aiTimeout);
+      hintMove = data.move;
+      focusBoard = data.move.board;
+      focusCell = data.move.cell;
+      showNotice(`Hint: ${BOARD_NAMES[data.move.board]} board, ${BOARD_NAMES[data.move.cell]} cell.`, 2600);
+      syncUI();
+    }
+  };
+
+  w.postMessage({ type: 'search', reqId: myReq, state: packState(state), difficulty: settings.opponent });
+}
+
+function requestHint() {
+  if (state.winner !== null || isCpuTurn()) return;
+  const w = getWorker();
+  if (!w) {
+    hintMove = randomLegalMove();
+    syncUI();
+    return;
+  }
+  const myReq = ++aiReqId;
+  clearTimeout(aiTimeout);
+  aiTimeout = setTimeout(() => {
+    if (myReq !== aiReqId) return;
+    hintMove = randomLegalMove();
+    showNotice('Hint fallback suggested a legal move.', 2200);
+    syncUI();
+  }, 2000);
+  w.onmessage = (ev) => {
+    const data = ev.data || {};
+    if (data.reqId !== myReq || data.type !== 'hint') return;
+    clearTimeout(aiTimeout);
+    if (data.move) {
+      hintMove = data.move;
+      focusBoard = data.move.board;
+      focusCell = data.move.cell;
+      showNotice(`Hint: ${BOARD_NAMES[data.move.board]} board, ${BOARD_NAMES[data.move.cell]} cell.`, 2600);
+      syncUI();
+    }
+  };
+  w.postMessage({ type: 'hint', reqId: myReq, state: packState(state) });
+}
+
 function syncUI() {
   renderState(state, dom, {
     focusBoard,
@@ -85,9 +227,12 @@ function syncUI() {
   sessionScoreEl.textContent = `Session X ${sessionScore.X} — ${sessionScore.O} O`;
   btnUndo.disabled = state.history.length === 0;
   btnReplayOpen.disabled = state.moveLog.length === 0;
+  document.getElementById('btn-hint').disabled = state.winner !== null || isCpuTurn();
   winPanel.hidden = state.winner === null;
   if (state.winner !== null) {
     winTitle.textContent = `${state.winner} Wins (${state.mode === 'quick' ? 'Quick' : 'Classic'})`;
+  } else if (cpuThinking) {
+    statusLine.innerHTML = `<span class="turn-o">O</span> is thinking…`;
   }
 }
 
@@ -107,7 +252,8 @@ function shakeInvalid(board, cell) {
   statusLine.textContent = reason;
 }
 
-function submitMove(board, cell) {
+function submitMove(board, cell, fromCpu = false) {
+  if (!fromCpu && isCpuTurn()) return false;
   if (!isLegal(board, cell)) {
     shakeInvalid(board, cell);
     return false;
@@ -130,10 +276,12 @@ function submitMove(board, cell) {
   }
   syncUI();
   animator.play(result.events, settings.skipAnim);
+  if (isCpuTurn()) scheduleCpuMove();
   return true;
 }
 
 function startNewMatch() {
+  cancelPendingAi();
   state = createGame(settings.mode);
   winLine = null;
   hintMove = null;
@@ -151,7 +299,8 @@ function startNewMatch() {
 
 function handleUndo() {
   if (state.history.length === 0) return;
-  const plies = settings.opponent === 'local' ? 1 : 2;
+  cancelPendingAi();
+  const plies = settings.opponent === 'local' ? 1 : state.current === 'O' ? 1 : 2;
   state = undo(state, plies);
   winLine = null;
   hintMove = null;
@@ -279,8 +428,6 @@ document.getElementById('btn-title').addEventListener('click', () => {
   gameScreen.hidden = true;
   titleScreen.hidden = false;
 });
-document.getElementById('btn-hint').addEventListener('click', () => {
-  showNotice('Hint unlocks in Stage 5.');
-});
+document.getElementById('btn-hint').addEventListener('click', requestHint);
 
 syncUI();
