@@ -13,6 +13,15 @@ import {
   WIN_LINES,
 } from '../engine/rules.js';
 import { pickLine } from '../ai/personalities.js';
+import * as sound from '../audio/sound.js';
+import { showTooltipOnce, replayAllTooltips } from './tooltips.js';
+import {
+  initReplay,
+  seekReplay,
+  toggleReplayPlay,
+  stopReplay,
+  isReplayActive,
+} from './replay.js';
 import {
   BOARD_NAMES,
   buildMosaic,
@@ -67,6 +76,15 @@ const speechTag = document.getElementById('speech-tag');
 const speechText = document.getElementById('speech-text');
 const btnUndo = document.getElementById('btn-undo');
 const btnReplayOpen = document.getElementById('btn-replay-open');
+const btnMute = document.getElementById('btn-mute');
+const settingsPanel = document.getElementById('settings-panel');
+const replayBar = document.getElementById('replay-bar');
+const replayScrubber = document.getElementById('replay-scrubber');
+const replayLabel = document.getElementById('replay-label');
+const btnReplayToggle = document.getElementById('btn-replay-toggle');
+
+let liveStateBackup = null;
+let liveWinLineBackup = null;
 
 const dom = buildBoardDom(macroGrid);
 buildMosaic(mosaicEl);
@@ -215,7 +233,7 @@ function scheduleCpuMove() {
 }
 
 function requestHint() {
-  if (state.winner !== null || isCpuTurn()) return;
+  if (isReplayActive() || state.winner !== null || isCpuTurn()) return;
   const w = getWorker();
   if (!w) {
     hintMove = randomLegalMove();
@@ -283,13 +301,28 @@ function shakeInvalid(board, cell) {
   statusLine.textContent = reason;
 }
 
+function syncSettingsControls() {
+  document.getElementById('set-mode').value = settings.mode;
+  document.getElementById('set-opponent').value = settings.opponent;
+  document.getElementById('set-personality').value = settings.personality;
+  document.getElementById('set-sound').checked = settings.soundOn;
+  document.getElementById('set-volume').value = String(settings.volume);
+  document.getElementById('set-skip-anim').checked = settings.skipAnim;
+  btnMute.textContent = settings.soundOn ? 'SFX On' : 'Muted';
+  document.body.dataset.skipAnim = String(settings.skipAnim);
+  sound.setMuted(!settings.soundOn);
+  sound.setVolume(settings.volume);
+}
+
 function submitMove(board, cell, fromCpu = false) {
+  if (isReplayActive()) return false;
   if (!fromCpu && isCpuTurn()) return false;
   if (!isLegal(board, cell)) {
     shakeInvalid(board, cell);
     return false;
   }
 
+  sound.init();
   const result = applyMove(state, { board, cell });
   state = result.state;
   hintMove = null;
@@ -307,6 +340,15 @@ function submitMove(board, cell, fromCpu = false) {
   }
   syncUI();
   animator.play(result.events, settings.skipAnim);
+  sound.playEvents(result.events, state);
+
+  // One-time guided tooltips
+  if (!fromCpu && state.moves === 1) {
+    showTooltipOnce('send', statusLine);
+  }
+  if (result.events.some((e) => e.type === 'vanish')) {
+    showTooltipOnce('vanish', dom.boards[board]);
+  }
 
   // Personality reactions (only in CPU mode)
   if (isCpuMode()) {
@@ -328,7 +370,48 @@ function submitMove(board, cell, fromCpu = false) {
   return true;
 }
 
+function enterReplay() {
+  if (state.moveLog.length === 0) return;
+  cancelPendingAi();
+  liveStateBackup = state;
+  liveWinLineBackup = winLine;
+  replayBar.hidden = false;
+  winPanel.hidden = true;
+  replayScrubber.max = String(state.moveLog.length);
+  initReplay(state.mode, state.moveLog, (repState, repEvents, idx, total, playing) => {
+    state = repState;
+    const mEvt = repEvents.find((e) => e.type === 'macroWin');
+    winLine = mEvt ? mEvt.winLine : null;
+    replayScrubber.value = String(idx);
+    replayLabel.textContent = `Move ${idx}/${total}`;
+    btnReplayToggle.textContent = playing && idx < total ? 'Pause' : 'Play';
+    renderState(state, dom, { winLine });
+    renderMacroWinLine(winLine);
+    if (repEvents.length) animator.play(repEvents, settings.skipAnim);
+  });
+  toggleReplayPlay();
+  btnReplayToggle.textContent = 'Pause';
+}
+
+function exitReplay() {
+  if (!isReplayActive()) return;
+  stopReplay();
+  replayBar.hidden = true;
+  if (liveStateBackup) {
+    state = liveStateBackup;
+    winLine = liveWinLineBackup;
+    liveStateBackup = null;
+    liveWinLineBackup = null;
+  }
+  syncUI();
+}
+
 function startNewMatch() {
+  sound.init();
+  stopReplay();
+  replayBar.hidden = true;
+  liveStateBackup = null;
+  liveWinLineBackup = null;
   cancelPendingAi();
   state = createGame(settings.mode);
   winLine = null;
@@ -347,7 +430,7 @@ function startNewMatch() {
 }
 
 function handleUndo() {
-  if (state.history.length === 0) return;
+  if (isReplayActive() || state.history.length === 0) return;
   cancelPendingAi();
   const plies = settings.opponent === 'local' ? 1 : state.current === 'O' ? 1 : 2;
   state = undo(state, plies);
@@ -418,6 +501,11 @@ document.addEventListener('keydown', (e) => {
   if (e.target.tagName === 'SELECT' || e.target.tagName === 'INPUT') return;
 
   const key = e.key;
+  if (key === '?') {
+    e.preventDefault();
+    replayAllTooltips(statusLine);
+    return;
+  }
   if (key === 'u' || key === 'U') {
     e.preventDefault();
     handleUndo();
@@ -467,16 +555,81 @@ document.getElementById('btn-start').addEventListener('click', () => {
   settings.mode = document.getElementById('title-mode').value;
   settings.opponent = document.getElementById('title-opponent').value;
   settings.personality = document.getElementById('title-personality').value;
+  syncSettingsControls();
   startNewMatch();
 });
 document.getElementById('btn-rematch').addEventListener('click', startNewMatch);
 document.getElementById('btn-win-rematch').addEventListener('click', startNewMatch);
 document.getElementById('btn-undo').addEventListener('click', handleUndo);
 document.getElementById('btn-title').addEventListener('click', () => {
+  cancelPendingAi();
+  exitReplay();
+  animator.resetMosaicColors();
   document.body.dataset.screen = 'title';
   gameScreen.hidden = true;
   titleScreen.hidden = false;
 });
 document.getElementById('btn-hint').addEventListener('click', requestHint);
 
+// Sound, Help, Settings
+btnMute.addEventListener('click', () => {
+  sound.init();
+  settings.soundOn = !settings.soundOn;
+  syncSettingsControls();
+});
+document.getElementById('btn-help').addEventListener('click', () => {
+  replayAllTooltips(statusLine);
+});
+document.getElementById('btn-settings').addEventListener('click', () => {
+  syncSettingsControls();
+  settingsPanel.hidden = false;
+});
+document.getElementById('btn-settings-close').addEventListener('click', () => {
+  settingsPanel.hidden = true;
+});
+document.getElementById('set-mode').addEventListener('change', (e) => {
+  settings.mode = e.target.value;
+  document.getElementById('title-mode').value = settings.mode;
+  startNewMatch();
+});
+document.getElementById('set-opponent').addEventListener('change', (e) => {
+  settings.opponent = e.target.value;
+  document.getElementById('title-opponent').value = settings.opponent;
+  cancelPendingAi();
+  if (isCpuTurn()) scheduleCpuMove();
+  syncUI();
+});
+document.getElementById('set-personality').addEventListener('change', (e) => {
+  settings.personality = e.target.value;
+  document.getElementById('title-personality').value = settings.personality;
+  if (isCpuMode()) speak('start');
+});
+document.getElementById('set-sound').addEventListener('change', (e) => {
+  sound.init();
+  settings.soundOn = e.target.checked;
+  syncSettingsControls();
+});
+document.getElementById('set-volume').addEventListener('input', (e) => {
+  sound.init();
+  settings.volume = Number(e.target.value);
+  syncSettingsControls();
+});
+document.getElementById('set-skip-anim').addEventListener('change', (e) => {
+  settings.skipAnim = e.target.checked;
+  syncSettingsControls();
+});
+
+// Replay controls
+btnReplayOpen.addEventListener('click', enterReplay);
+document.getElementById('btn-win-replay').addEventListener('click', enterReplay);
+document.getElementById('btn-replay-exit').addEventListener('click', exitReplay);
+btnReplayToggle.addEventListener('click', () => {
+  const nowPlaying = toggleReplayPlay();
+  btnReplayToggle.textContent = nowPlaying ? 'Pause' : 'Play';
+});
+replayScrubber.addEventListener('input', (e) => {
+  seekReplay(e.target.value);
+});
+
+syncSettingsControls();
 syncUI();
