@@ -36,56 +36,70 @@
   <main class="app">
     <!-- Title Screen -->
     <section id="title-screen" class="title-screen" aria-label="FLUX start screen">
-      <div class="brand-mark">
-        <h1 class="title-heading">FLUX</h1>
-        <p class="title-sub">Ultimate Tic Tac Toe where marks vanish. Play your 4th mark on any mini-board and your oldest dissolves.</p>
+      <div class="title-hero">
+        <div class="hero-spectrum" aria-hidden="true">
+          <span class="seg seg-x"></span>
+          <span class="seg seg-blue"></span>
+          <span class="seg seg-o"></span>
+          <span class="seg seg-orange"></span>
+          <span class="seg seg-pink"></span>
+        </div>
+
+        <div class="brand-mark">
+          <div class="title-eyebrow">
+            <span class="eyebrow-light">Ultimate Tic Tac Toe</span>
+            <span class="eyebrow-accent">Vanishing Marks</span>
+          </div>
+          <h1 class="title-heading">FLUX</h1>
+          <p class="title-sub">Play your 4th mark on any mini-board and your oldest dissolves into energy.</p>
+        </div>
+
+        <div class="title-chips">
+          <span class="chip x">X · Purple Cross</span>
+          <span class="chip o">O · Green Ring</span>
+          <span class="chip pink">3-Mark Limit / Board</span>
+        </div>
+
+        <div id="title-demo" class="title-demo" aria-hidden="true" title="Vanishing mark demo"></div>
+
+        <div class="title-config">
+          <label class="field">
+            Mode
+            <select id="title-mode">
+              <option value="classic">Classic (3 in a row)</option>
+              <option value="quick">Quick (first to 3)</option>
+            </select>
+          </label>
+          <label class="field">
+            Opponent
+            <select id="title-opponent">
+              <option value="cpu-medium">CPU · Medium</option>
+              <option value="cpu-easy">CPU · Easy</option>
+              <option value="cpu-hard">CPU · Hard</option>
+              <option value="local">Local 2-Player</option>
+            </select>
+          </label>
+          <label class="field">
+            CPU Voice
+            <select id="title-personality">
+              <option value="sarcastic-robot">Sarcastic Robot</option>
+              <option value="dramatic-rival">Dramatic Rival</option>
+              <option value="calm-monk">Calm Monk</option>
+            </select>
+          </label>
+          <label class="field">
+            Board Design
+            <select id="title-theme">
+              <option value="builder">Builder Neon</option>
+              <option value="blueprint">Midnight Blueprint</option>
+              <option value="ember">Solar Ember</option>
+              <option value="mono">High-Contrast Mono</option>
+            </select>
+          </label>
+        </div>
+
+        <button id="btn-start" class="btn-primary btn-start-hero" type="button">Start Match</button>
       </div>
-
-      <div class="title-chips">
-        <span class="chip x">X · Purple Cross</span>
-        <span class="chip o">O · Green Ring</span>
-        <span class="chip pink">3-Mark Limit / Board</span>
-      </div>
-
-      <div id="title-demo" class="title-demo" aria-hidden="true" title="Vanishing mark demo"></div>
-
-      <div class="title-config">
-        <label class="field">
-          Mode
-          <select id="title-mode">
-            <option value="classic">Classic (3 in a row)</option>
-            <option value="quick">Quick (first to 3)</option>
-          </select>
-        </label>
-        <label class="field">
-          Opponent
-          <select id="title-opponent">
-            <option value="cpu-medium">CPU · Medium</option>
-            <option value="cpu-easy">CPU · Easy</option>
-            <option value="cpu-hard">CPU · Hard</option>
-            <option value="local">Local 2-Player</option>
-          </select>
-        </label>
-        <label class="field">
-          CPU Voice
-          <select id="title-personality">
-            <option value="sarcastic-robot">Sarcastic Robot</option>
-            <option value="dramatic-rival">Dramatic Rival</option>
-            <option value="calm-monk">Calm Monk</option>
-          </select>
-        </label>
-        <label class="field">
-          Board Design
-          <select id="title-theme">
-            <option value="builder">Builder Neon</option>
-            <option value="blueprint">Midnight Blueprint</option>
-            <option value="ember">Solar Ember</option>
-            <option value="mono">High-Contrast Mono</option>
-          </select>
-        </label>
-      </div>
-
-      <button id="btn-start" class="btn-primary" type="button">Start Match</button>
     </section>
 
     <!-- Game Screen -->

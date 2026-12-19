@@ -2,16 +2,16 @@
 
 @keyframes mosaic-wave {
   0%, 100% {
-    transform: perspective(600px) rotateY(0deg) scale(0.98);
-    opacity: 0.72;
+    transform: perspective(700px) rotateY(0deg) scale(1);
+    opacity: 0.98;
   }
   45% {
-    transform: perspective(600px) rotateY(180deg) scale(0.94);
-    opacity: 0.35;
+    transform: perspective(700px) rotateY(180deg) scale(0.95);
+    opacity: 0.72;
   }
   55% {
-    transform: perspective(600px) rotateY(180deg) scale(0.94);
-    opacity: 0.35;
+    transform: perspective(700px) rotateY(180deg) scale(0.95);
+    opacity: 0.72;
   }
 }
 
