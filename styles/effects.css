@@ -156,6 +156,26 @@
   to { opacity: 1; transform: scale(1); }
 }
 
+@keyframes counter-pop {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.28); }
+  100% { transform: scale(1); }
+}
+
+.counter-pop {
+  display: inline-block;
+  animation: counter-pop 260ms var(--ease-spring);
+}
+
+@keyframes status-tick {
+  from { opacity: 0.2; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.status-tick {
+  animation: status-tick 210ms var(--ease-glide);
+}
+
 /* Reduced motion & Skip animations toggle */
 @media (prefers-reduced-motion: reduce) {
   *,

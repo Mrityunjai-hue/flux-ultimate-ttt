@@ -104,3 +104,13 @@ body[data-board-style="soft"] {
 body[data-board-style="glass"] {
   --radius: 6px;
 }
+
+/* ── Custom Dropdown Swatch Colors (tokens-only) ───────────────────────────── */
+.cselect-swatches[data-swatch="builder"] i:first-child { background: #b44dff; }
+.cselect-swatches[data-swatch="builder"] i:last-child  { background: #6ce04b; }
+.cselect-swatches[data-swatch="blueprint"] i:first-child { background: #38d9ff; }
+.cselect-swatches[data-swatch="blueprint"] i:last-child  { background: #ffb020; }
+.cselect-swatches[data-swatch="ember"] i:first-child { background: #ff7a1a; }
+.cselect-swatches[data-swatch="ember"] i:last-child  { background: #ff4f8b; }
+.cselect-swatches[data-swatch="mono"] i:first-child { background: #ffffff; }
+.cselect-swatches[data-swatch="mono"] i:last-child  { background: #6ce04b; }

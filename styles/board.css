@@ -169,13 +169,33 @@ body[data-overtime="true"] .mini-board[data-owner="null"] {
 
 .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
   border-color: var(--muted);
-  transform: scale(1.04);
+  transform: scale(1.045);
+}
+
+body[data-turn="X"] .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
+  border-color: color-mix(in srgb, var(--x) 70%, var(--text));
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--x) 18%, transparent);
+}
+
+body[data-turn="O"] .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
+  border-color: color-mix(in srgb, var(--o) 70%, var(--text));
+  box-shadow: inset 0 0 12px color-mix(in srgb, var(--o) 18%, transparent);
+}
+
+.mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):active {
+  transform: scale(0.94);
 }
 
 .cell[data-focused="true"] {
   border-color: var(--text);
   box-shadow: inset 0 0 0 2px var(--blue);
   z-index: 4;
+  animation: focus-reticle 1.4s ease-in-out infinite alternate;
+}
+
+@keyframes focus-reticle {
+  from { opacity: 0.9; }
+  to { opacity: 1; }
 }
 
 .cell[data-hint="true"] {

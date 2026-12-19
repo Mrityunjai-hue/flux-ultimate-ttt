@@ -146,7 +146,172 @@
 
 .btn-primary:hover:not(:disabled) {
   border-color: var(--text);
-  transform: translateY(-1px);
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--x) 42%, transparent);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.96);
+}
+
+/* ── Custom Accessible Dropdowns ───────────────────────────────────────────── */
+.cselect {
+  position: relative;
+  min-width: 158px;
+}
+
+.settings-row .cselect {
+  min-width: 170px;
+}
+
+.cselect-native {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 1px;
+  height: 1px;
+}
+
+.cselect-trigger {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px 0 12px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  color: var(--text);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.82rem;
+  text-transform: none;
+  letter-spacing: 0.01em;
+  transition: border-color var(--dur-fast) var(--ease-glide),
+              transform var(--dur-fast) var(--ease-spring),
+              box-shadow var(--dur-fast) var(--ease-glide);
+}
+
+.cselect-trigger:hover {
+  border-color: var(--muted);
+}
+
+.cselect.open .cselect-trigger {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 1px var(--blue), 0 0 16px color-mix(in srgb, var(--blue) 26%, transparent);
+}
+
+.cselect-value,
+.cselect-opt-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cselect-chevron {
+  width: 15px;
+  height: 15px;
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-linecap: square;
+  flex-shrink: 0;
+  transition: transform 220ms var(--ease-spring);
+}
+
+.cselect.open .cselect-chevron {
+  transform: rotate(180deg);
+  stroke: var(--text);
+}
+
+.cselect-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  min-width: 185px;
+  list-style: none;
+  background: var(--surface-raised);
+  border: 1px solid var(--blue);
+  border-radius: var(--radius);
+  box-shadow: 0 14px 36px color-mix(in srgb, var(--bg) 82%, transparent);
+  padding: 4px;
+  z-index: 95;
+  opacity: 0;
+  transform: translateY(-6px) scale(0.97);
+  transform-origin: top center;
+  transition: opacity 160ms var(--ease-glide), transform 200ms var(--ease-spring);
+  pointer-events: none;
+}
+
+.cselect.open-up .cselect-menu {
+  top: auto;
+  bottom: calc(100% + 4px);
+  transform: translateY(6px) scale(0.97);
+  transform-origin: bottom center;
+}
+
+.cselect.open .cselect-menu {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.cselect-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 40px;
+  padding: 0 10px;
+  font-size: 0.82rem;
+  color: var(--text);
+  cursor: pointer;
+  border-radius: calc(var(--radius) * 0.5);
+  transition: transform 110ms var(--ease-spring), opacity 110ms var(--ease-glide);
+}
+
+.cselect-option.active {
+  background: color-mix(in srgb, var(--blue) 22%, var(--surface));
+}
+
+.cselect-option.selected {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.cselect-check {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: var(--blue);
+  stroke-width: 2.5;
+  opacity: 0;
+  transform: scale(0.6);
+  transition: opacity 140ms var(--ease-glide), transform 180ms var(--ease-spring);
+  flex-shrink: 0;
+}
+
+.cselect-option.selected .cselect-check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.cselect-swatches {
+  display: inline-flex;
+  gap: 2px;
+  flex-shrink: 0;
+}
+
+.cselect-swatches i {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  border: 1px solid color-mix(in srgb, var(--text) 25%, transparent);
 }
 
 /* ── Top HUD Bar ───────────────────────────────────────────────────────────── */
@@ -204,7 +369,16 @@ body[data-turn="O"] .top-bar {
   gap: 6px;
 }
 
+.icon-btn:hover:not(:disabled) {
+  transform: translateY(-1px);
+}
+
+.icon-btn:hover:not(:disabled) svg {
+  transform: scale(1.1);
+}
+
 .icon-btn svg {
+  transition: transform 160ms var(--ease-spring);
   width: 15px;
   height: 15px;
   fill: none;
@@ -469,21 +643,42 @@ body[data-turn="O"] .top-bar {
   white-space: nowrap;
 }
 
-/* ── Settings drawer ───────────────────────────────────────────────────────── */
+/* ── Settings drawer & scrim ───────────────────────────────────────────────── */
+.settings-scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  background: color-mix(in srgb, var(--bg) 68%, transparent);
+  backdrop-filter: blur(3px);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-glide);
+}
+
+.settings-scrim.open {
+  opacity: 1;
+}
+
 .settings-panel {
   position: fixed;
   top: 0;
   right: 0;
   bottom: 0;
-  width: min(340px, 100vw);
+  width: min(350px, 100vw);
   z-index: 60;
   background: var(--surface);
   border-left: 1px solid var(--line);
+  box-shadow: -12px 0 40px color-mix(in srgb, var(--bg) 75%, transparent);
   padding: 20px 16px;
   display: flex;
   flex-direction: column;
   gap: 16px;
   overflow-y: auto;
+  transform: translateX(100%);
+  transition: transform 280ms var(--ease-spring);
+}
+
+.settings-panel.open {
+  transform: translateX(0);
 }
 
 .settings-head {

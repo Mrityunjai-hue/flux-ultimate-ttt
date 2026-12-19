@@ -402,16 +402,23 @@ export function renderState(state, dom, opts = {}) {
     }
   }
 
-  // HUD counters
+  // HUD counters with subtle pop micro-interaction only when values change
+  const bump = (el, nextText, cls = 'counter-pop') => {
+    if (el.textContent === nextText) return;
+    el.textContent = nextText;
+    el.classList.remove(cls);
+    void el.offsetWidth;
+    el.classList.add(cls);
+  };
   const countX = state.boards.filter((b) => b.owner === 'X').length;
   const countO = state.boards.filter((b) => b.owner === 'O').length;
-  document.getElementById('count-x').textContent = String(countX);
-  document.getElementById('count-o').textContent = String(countO);
+  bump(document.getElementById('count-x'), String(countX));
+  bump(document.getElementById('count-o'), String(countO));
   document.getElementById('stat-x').classList.toggle('pulse-alert', state.winner === null && isOneClaimFromWin(state, 'X'));
   document.getElementById('stat-o').classList.toggle('pulse-alert', state.winner === null && isOneClaimFromWin(state, 'O'));
 
   document.getElementById('mode-badge').textContent = state.mode === 'quick' ? 'Quick' : 'Classic';
-  document.getElementById('move-counter').textContent = `${state.moves}/60`;
+  bump(document.getElementById('move-counter'), `${state.moves}/60`);
   document.getElementById('progress-fill').style.transform = `scaleX(${Math.min(1, state.moves / 60)})`;
 
   // Update macro minimap + highlight 2-in-a-row threat completions
@@ -436,18 +443,25 @@ export function renderState(state, dom, opts = {}) {
   // Overtime banner
   document.getElementById('overtime-banner').hidden = !(state.overtime && state.winner === null);
 
-  // Status line
+  // Status line with smooth cross-fade when text changes
   const statusEl = document.getElementById('status-line');
+  let nextStatusHtml;
   if (state.winner !== null) {
     const cls = state.winner === 'X' ? 'turn-x' : 'turn-o';
-    statusEl.innerHTML = `<span class="${cls}">${state.winner}</span> wins the match!`;
+    nextStatusHtml = `<span class="${cls}">${state.winner}</span> wins the match!`;
   } else {
     const cls = state.current === 'X' ? 'turn-x' : 'turn-o';
     const dest =
       state.forced === null
         ? 'Free choice: play anywhere'
         : `Play in the ${BOARD_NAMES[state.forced]} board`;
-    statusEl.innerHTML = `<span class="${cls}">${state.current}</span> to move — ${dest}`;
+    nextStatusHtml = `<span class="${cls}">${state.current}</span> to move — ${dest}`;
+  }
+  if (statusEl.innerHTML !== nextStatusHtml) {
+    statusEl.innerHTML = nextStatusHtml;
+    statusEl.classList.remove('status-tick');
+    void statusEl.offsetWidth;
+    statusEl.classList.add('status-tick');
   }
 }
 

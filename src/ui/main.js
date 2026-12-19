@@ -23,6 +23,11 @@ import {
   isReplayActive,
 } from './replay.js';
 import {
+  initCustomSelects,
+  syncCustomSelects,
+  closeCustomSelects,
+} from './select.js';
+import {
   BOARD_NAMES,
   buildMosaic,
   buildBoardDom,
@@ -94,6 +99,7 @@ const btnUndo = document.getElementById('btn-undo');
 const btnReplayOpen = document.getElementById('btn-replay-open');
 const btnMute = document.getElementById('btn-mute');
 const settingsPanel = document.getElementById('settings-panel');
+const settingsScrim = document.getElementById('settings-scrim');
 const replayBar = document.getElementById('replay-bar');
 const replayScrubber = document.getElementById('replay-scrubber');
 const replayLabel = document.getElementById('replay-label');
@@ -329,6 +335,7 @@ function syncSettingsControls() {
   document.getElementById('set-theme').value = settings.theme;
   document.getElementById('title-theme').value = settings.theme;
   document.getElementById('set-board-style').value = settings.boardStyle;
+  syncCustomSelects();
   document.body.dataset.theme = settings.theme;
   document.body.dataset.boardStyle = settings.boardStyle;
   try {
@@ -631,12 +638,34 @@ btnMute.addEventListener('click', () => {
 document.getElementById('btn-help').addEventListener('click', () => {
   replayAllTooltips(statusLine);
 });
-document.getElementById('btn-settings').addEventListener('click', () => {
+let drawerTimer = null;
+function openSettings() {
+  clearTimeout(drawerTimer);
   syncSettingsControls();
+  settingsScrim.hidden = false;
   settingsPanel.hidden = false;
-});
-document.getElementById('btn-settings-close').addEventListener('click', () => {
-  settingsPanel.hidden = true;
+  requestAnimationFrame(() => {
+    settingsScrim.classList.add('open');
+    settingsPanel.classList.add('open');
+  });
+}
+
+function closeSettings() {
+  closeCustomSelects();
+  settingsScrim.classList.remove('open');
+  settingsPanel.classList.remove('open');
+  clearTimeout(drawerTimer);
+  drawerTimer = setTimeout(() => {
+    settingsScrim.hidden = true;
+    settingsPanel.hidden = true;
+  }, 240);
+}
+
+document.getElementById('btn-settings').addEventListener('click', openSettings);
+document.getElementById('btn-settings-close').addEventListener('click', closeSettings);
+settingsScrim.addEventListener('click', closeSettings);
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !settingsPanel.hidden) closeSettings();
 });
 document.getElementById('set-mode').addEventListener('change', (e) => {
   settings.mode = e.target.value;
@@ -690,5 +719,6 @@ replayScrubber.addEventListener('input', (e) => {
   seekReplay(e.target.value);
 });
 
+initCustomSelects();
 syncSettingsControls();
 syncUI();
