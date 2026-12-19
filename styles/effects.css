@@ -1,0 +1,171 @@
+/* FLUX — Keyframes & motion rules (transform & opacity ONLY) */
+
+@keyframes mosaic-wave {
+  0%, 100% {
+    transform: perspective(600px) rotateY(0deg) scale(0.98);
+    opacity: 0.72;
+  }
+  45% {
+    transform: perspective(600px) rotateY(180deg) scale(0.94);
+    opacity: 0.35;
+  }
+  55% {
+    transform: perspective(600px) rotateY(180deg) scale(0.94);
+    opacity: 0.35;
+  }
+}
+
+@keyframes mosaic-win-ripple {
+  0% {
+    transform: perspective(600px) rotateY(0deg) scale(0.92);
+    opacity: 0.4;
+  }
+  50% {
+    transform: perspective(600px) rotateY(180deg) scale(1.02);
+    opacity: 1;
+  }
+  100% {
+    transform: perspective(600px) rotateY(360deg) scale(1);
+    opacity: 0.85;
+  }
+}
+
+.mosaic.ripple-active .mosaic-tile {
+  animation: mosaic-win-ripple 820ms var(--ease-spring) forwards;
+  animation-delay: var(--ripple-delay, 0ms);
+}
+
+/* Placement stroke-dashoffset draw */
+@keyframes draw-mark {
+  from {
+    stroke-dashoffset: var(--dash, 200);
+    opacity: 0.5;
+  }
+  to {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+.mark-draw path,
+.mark-draw circle {
+  stroke-dasharray: var(--dash, 200);
+  animation: draw-mark var(--dur-place) var(--ease-glide) forwards;
+}
+
+.mark-pop {
+  animation: mark-pop-in var(--dur-place) var(--ease-spring) forwards;
+}
+
+@keyframes mark-pop-in {
+  0% { transform: scale(0.5); opacity: 0.4; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes shockwave-ring {
+  0% { transform: scale(0.55); opacity: 0.9; }
+  100% { transform: scale(1.75); opacity: 0; }
+}
+
+/* Vanishing oldest mark ambient flicker (~45% opacity) */
+@keyframes vanish-flicker {
+  0%, 100% { opacity: 0.42; transform: scale(0.96); }
+  50% { opacity: 0.72; transform: scale(1); }
+}
+
+@keyframes vanish-preview-pulse {
+  from { opacity: 0.35; transform: scale(0.9); }
+  to { opacity: 0.95; transform: scale(1.04); }
+}
+
+/* Vanishing mark dissolve */
+.mark-vanish {
+  animation: vanish-out 260ms var(--ease-glide) forwards;
+}
+
+@keyframes vanish-out {
+  0% { transform: scale(1); opacity: 0.9; }
+  100% { transform: scale(0.15); opacity: 0; }
+}
+
+/* Send beam */
+@keyframes send-beam-fly {
+  0% { opacity: 0; transform: scaleX(0.1); }
+  35% { opacity: 0.95; transform: scaleX(1); }
+  100% { opacity: 0; transform: scaleX(1); }
+}
+
+/* Claim laser line */
+@keyframes laser-slash {
+  0% { opacity: 1; transform: scale(0.98); }
+  65% { opacity: 1; transform: scale(1.01); }
+  100% { opacity: 0; transform: scale(1); }
+}
+
+.laser-svg.firing line {
+  animation: laser-slash 380ms var(--ease-glide) forwards;
+}
+
+/* Shake effects */
+@keyframes cell-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-5px); }
+  45% { transform: translateX(5px); }
+  70% { transform: translateX(-3px); }
+  90% { transform: translateX(3px); }
+}
+
+@keyframes screen-shake {
+  0%, 100% { transform: translate(0, 0) scale(var(--win-scale, 1)); }
+  20% { transform: translate(-4px, 3px) scale(var(--win-scale, 1)); }
+  45% { transform: translate(4px, -3px) scale(var(--win-scale, 1)); }
+  70% { transform: translate(-2px, 2px) scale(var(--win-scale, 1)); }
+  90% { transform: translate(2px, -1px) scale(var(--win-scale, 1)); }
+}
+
+/* Active hint pulse */
+@keyframes hint-pulse {
+  from { transform: scale(0.97); }
+  to { transform: scale(1.03); }
+}
+
+/* Overtime pink pulse */
+@keyframes overtime-pulse {
+  0%, 100% { opacity: 0.88; }
+  50% { opacity: 1; }
+}
+
+/* One-claim-from-win pulse on HUD counter */
+.pulse-alert {
+  animation: hud-pulse 1.2s ease-in-out infinite alternate;
+}
+
+@keyframes hud-pulse {
+  from { opacity: 0.68; transform: scale(0.98); }
+  to { opacity: 1; transform: scale(1.04); }
+}
+
+/* Banner slide in */
+@keyframes banner-in {
+  from { opacity: 0; transform: translateY(-10px) scale(0.96); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* Reduced motion & Skip animations toggle */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+body[data-skip-anim="true"] *,
+body[data-skip-anim="true"] *::before,
+body[data-skip-anim="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

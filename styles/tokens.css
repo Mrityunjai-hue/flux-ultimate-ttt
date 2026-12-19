@@ -1,0 +1,47 @@
+/* FLUX — Design tokens (AWS Builder identity). Single source of truth for colors & motion. */
+:root {
+  /* Core palette */
+  --bg: #000000;
+  --surface: #0b0b10;
+  --surface-raised: #12121a;
+  --line: #2a2a35;
+  --text: #ffffff;
+  --muted: #9a9aa8;
+
+  /* Player marks & semantic accents */
+  --x: #b44dff;
+  --o: #6ce04b;
+  --pink: #ff4f8b;
+  --orange: #ff7a1a;
+  --blue: #1a7cff;
+
+  /* Supporting brand tiles (mosaic & confetti) */
+  --navy: #0b3a5e;
+  --deep-violet: #5b1f9e;
+  --crimson: #8f1245;
+  --rust: #a3441a;
+  --olive: #3e4f0f;
+
+  /* Typography */
+  --font-display: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Motion */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --ease-glide: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 140ms;
+  --dur-place: 280ms;
+  --dur-send: 340ms;
+  --dur-claim: 620ms;
+  --dur-win: 900ms;
+
+  /* Shadows / glows (active elements only) */
+  --glow-blue: 0 0 0 2px var(--blue), 0 0 22px color-mix(in srgb, var(--blue) 45%, transparent);
+  --glow-x: 0 0 14px color-mix(in srgb, var(--x) 65%, transparent);
+  --glow-o: 0 0 14px color-mix(in srgb, var(--o) 65%, transparent);
+  --glow-pink: 0 0 16px color-mix(in srgb, var(--pink) 65%, transparent);
+  --glow-orange: 0 0 0 2px var(--orange), 0 0 16px color-mix(in srgb, var(--orange) 65%, transparent);
+
+  /* Radii — hard edges */
+  --radius: 0px;
+}

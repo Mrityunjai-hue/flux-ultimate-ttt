@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FLUX — Ultimate Tic Tac Toe</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles/tokens.css" />
+  <link rel="stylesheet" href="styles/base.css" />
+  <link rel="stylesheet" href="styles/board.css" />
+  <link rel="stylesheet" href="styles/effects.css" />
+  <link rel="stylesheet" href="styles/ui.css" />
+</head>
+<body data-screen="title" data-free-choice="true">
+  <!-- Non-module file:// guard: ES modules and Web Workers require HTTP -->
+  <div id="file-overlay" class="file-overlay" hidden>
+    <h1>Local Server Required</h1>
+    <p>FLUX uses ES modules and a Web Worker, which browsers block over <code>file://</code>.</p>
+    <pre>python -m http.server 8080</pre>
+    <p>Then open <strong>http://localhost:8080</strong> in your browser.</p>
+  </div>
+  <script>
+    if (location.protocol === 'file:') {
+      document.getElementById('file-overlay').hidden = false;
+    }
+  </script>
+
+  <!-- 5x5 diagonal-wave brand mosaic background -->
+  <div id="mosaic" class="mosaic" aria-hidden="true"></div>
+
+  <!-- Pooled canvas particle layer -->
+  <canvas id="fx-canvas" aria-hidden="true"></canvas>
+
+  <main class="app">
+    <!-- Title Screen -->
+    <section id="title-screen" class="title-screen" aria-label="FLUX start screen">
+      <div class="brand-mark">
+        <h1 class="title-heading">FLUX</h1>
+        <p class="title-sub">Ultimate Tic Tac Toe where marks vanish. Play your 4th mark on any mini-board and your oldest dissolves.</p>
+      </div>
+
+      <div class="title-chips">
+        <span class="chip x">X · Purple Cross</span>
+        <span class="chip o">O · Green Ring</span>
+        <span class="chip pink">3-Mark Limit / Board</span>
+      </div>
+
+      <div class="title-config">
+        <label class="field">
+          Mode
+          <select id="title-mode">
+            <option value="classic">Classic (3 in a row)</option>
+            <option value="quick">Quick (first to 3)</option>
+          </select>
+        </label>
+        <label class="field">
+          Opponent
+          <select id="title-opponent">
+            <option value="cpu-medium">CPU · Medium</option>
+            <option value="cpu-easy">CPU · Easy</option>
+            <option value="cpu-hard">CPU · Hard</option>
+            <option value="local">Local 2-Player</option>
+          </select>
+        </label>
+        <label class="field">
+          CPU Voice
+          <select id="title-personality">
+            <option value="sarcastic-robot">Sarcastic Robot</option>
+            <option value="dramatic-rival">Dramatic Rival</option>
+            <option value="calm-monk">Calm Monk</option>
+          </select>
+        </label>
+      </div>
+
+      <button id="btn-start" class="btn-primary" type="button">Start Match</button>
+    </section>
+
+    <!-- Game Screen -->
+    <section id="game-screen" hidden aria-label="FLUX game">
+      <header class="top-bar">
+        <div class="hud-brand">
+          <span class="hud-title">FLUX</span>
+          <span id="mode-badge" class="mode-badge">Classic</span>
+        </div>
+
+        <div class="hud-stats">
+          <div id="stat-x" class="stat-box x-stat" aria-label="X claimed boards">
+            <span class="dot x" aria-hidden="true"></span>
+            <span>X</span>
+            <strong id="count-x">0</strong>
+          </div>
+          <div id="stat-o" class="stat-box o-stat" aria-label="O claimed boards">
+            <span class="dot o" aria-hidden="true"></span>
+            <span>O</span>
+            <strong id="count-o">0</strong>
+          </div>
+          <div class="move-progress" aria-label="Move progress toward 60-move cap">
+            <span id="move-counter">0/60</span>
+            <div class="progress-track">
+              <div id="progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-mute" type="button" aria-label="Toggle sound" title="Mute / Unmute">SFX On</button>
+          <button id="btn-help" type="button" aria-label="Show guided tips" title="Replay tips">?</button>
+          <button id="btn-settings" type="button" aria-label="Open settings" title="Settings">Settings</button>
+        </div>
+      </header>
+
+      <div class="status-row">
+        <div id="status-line" class="status-line" role="status" aria-live="polite">
+          X to move — Free choice: play anywhere
+        </div>
+        <div id="session-score" class="session-score" aria-label="Session score">
+          Session X 0 — 0 O
+        </div>
+      </div>
+
+      <div id="overtime-banner" class="banner" hidden role="alert">
+        OVERTIME: next claim wins
+      </div>
+      <div id="notice-banner" class="banner notice" hidden role="status"></div>
+
+      <!-- CPU personality speech bubble -->
+      <div class="bubble-wrap">
+        <div id="speech-bubble" class="speech-bubble" role="status" aria-live="polite">
+          <span id="speech-tag" class="speech-tag">ROBO-X</span>
+          <span id="speech-text"></span>
+        </div>
+      </div>
+
+      <!-- Macro 3x3 board -->
+      <div id="stage-wrap" class="stage-wrap">
+        <div id="macro-grid" class="macro-grid" role="grid" aria-label="Ultimate Tic Tac Toe board"></div>
+        <svg id="macro-win-svg" viewBox="0 0 300 300" aria-hidden="true">
+          <line id="macro-win-line" x1="0" y1="0" x2="0" y2="0" hidden />
+        </svg>
+      </div>
+
+      <div class="legend" aria-hidden="true">
+        <span class="legend-item"><span class="swatch blue"></span>Active board</span>
+        <span class="legend-item"><span class="swatch pink"></span>Next to vanish</span>
+        <span class="legend-item"><span class="swatch orange"></span>Hint</span>
+      </div>
+
+      <!-- Controls -->
+      <div class="toolbar">
+        <button id="btn-undo" type="button" disabled>Undo</button>
+        <button id="btn-hint" type="button">Hint</button>
+        <button id="btn-replay-open" type="button" disabled>Replay</button>
+        <button id="btn-rematch" type="button">Rematch</button>
+        <button id="btn-title" type="button">Menu</button>
+      </div>
+
+      <!-- Game-over summary panel -->
+      <div id="win-panel" class="win-panel" hidden>
+        <span id="win-title" class="win-title"></span>
+        <button id="btn-win-replay" type="button">Replay</button>
+        <button id="btn-win-rematch" class="btn-primary" type="button">Rematch</button>
+      </div>
+
+      <!-- Replay bar -->
+      <div id="replay-bar" class="replay-bar" hidden>
+        <button id="btn-replay-toggle" type="button">Play</button>
+        <input id="replay-scrubber" type="range" min="0" max="0" value="0" aria-label="Replay move scrubber" />
+        <span id="replay-label" class="replay-label">Move 0/0</span>
+        <button id="btn-replay-exit" type="button">Exit</button>
+      </div>
+    </section>
+  </main>
+
+  <!-- Settings slide-over -->
+  <aside id="settings-panel" class="settings-panel" hidden aria-label="Game settings">
+    <div class="settings-head">
+      <h2>Settings</h2>
+      <button id="btn-settings-close" type="button" aria-label="Close settings">Close</button>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-row">
+        <label for="set-mode">Mode</label>
+        <select id="set-mode">
+          <option value="classic">Classic (3 in a row)</option>
+          <option value="quick">Quick (first to 3)</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label for="set-opponent">Opponent</label>
+        <select id="set-opponent">
+          <option value="cpu-easy">CPU · Easy</option>
+          <option value="cpu-medium">CPU · Medium</option>
+          <option value="cpu-hard">CPU · Hard</option>
+          <option value="local">Local 2-Player</option>
+        </select>
+      </div>
+      <div class="settings-row">
+        <label for="set-personality">Personality</label>
+        <select id="set-personality">
+          <option value="sarcastic-robot">Sarcastic Robot</option>
+          <option value="dramatic-rival">Dramatic Rival</option>
+          <option value="calm-monk">Calm Monk</option>
+        </select>
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <div class="settings-row">
+        <label for="set-sound">Sound effects</label>
+        <input id="set-sound" type="checkbox" checked />
+      </div>
+      <div class="settings-row">
+        <label for="set-volume">Volume</label>
+        <input id="set-volume" type="range" min="0" max="1" step="0.05" value="0.4" />
+      </div>
+      <div class="settings-row">
+        <label for="set-skip-anim">Skip animations</label>
+        <input id="set-skip-anim" type="checkbox" />
+      </div>
+    </div>
+
+    <div class="settings-group">
+      <h3>Keyboard Controls</h3>
+      <div class="kbd-list">
+        <div><kbd>Arrows</kbd> Move between cells</div>
+        <div><kbd>Tab</kbd> / <kbd>Shift+Tab</kbd> Switch board</div>
+        <div><kbd>Enter</kbd> / <kbd>Space</kbd> Place mark</div>
+        <div><kbd>U</kbd> Undo move</div>
+        <div><kbd>?</kbd> Show guided tips</div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Guided tooltip container -->
+  <div id="tooltip-root" aria-live="polite"></div>
+
+  <!-- Required Footer: white label over purple label, no AWS logo -->
+  <footer class="site-footer">
+    <span class="footer-label-white">AWS Student Builder Group</span>
+    <span class="footer-label-purple">HBTU Kanpur</span>
+  </footer>
+
+  <script type="module" src="src/ui/main.js"></script>
+</body>
+</html>
