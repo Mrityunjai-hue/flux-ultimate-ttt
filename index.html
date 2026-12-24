@@ -163,14 +163,6 @@
       </div>
       <div id="notice-banner" class="banner notice" hidden role="status"></div>
 
-      <!-- Floating CPU personality speech bubble (zero dead vertical gap) -->
-      <div class="bubble-wrap" aria-live="polite">
-        <div id="speech-bubble" class="speech-bubble" role="status">
-          <span id="speech-tag" class="speech-tag">ROBO-X</span>
-          <span id="speech-text"></span>
-        </div>
-      </div>
-
       <!-- Macro 3x3 board -->
       <div id="stage-wrap" class="stage-wrap">
         <div id="macro-grid" class="macro-grid" role="grid" aria-label="Ultimate Tic Tac Toe board"></div>
@@ -426,6 +418,14 @@
         <button id="btn-res-replay" type="button">Replay</button>
         <button id="btn-res-view" type="button">View Board</button>
       </div>
+    </div>
+  </div>
+
+  <!-- Global floating CPU Voice speech bubble (visible on Title & Game) -->
+  <div class="bubble-wrap" aria-live="polite">
+    <div id="speech-bubble" class="speech-bubble" data-voice="sarcastic-robot" role="status">
+      <span id="speech-tag" class="speech-tag">ROBO-X</span>
+      <span id="speech-text"></span>
     </div>
   </div>
 

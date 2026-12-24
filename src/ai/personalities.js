@@ -5,7 +5,16 @@
 export const PERSONALITIES = {
   'sarcastic-robot': {
     name: 'ROBO-X',
+    voice: { rate: 1.08, pitch: 0.72 },
     lines: {
+      vanish: [
+        'Poof. Old mark deleted to save RAM.',
+        'Recycling pixels—classic efficiency.',
+        'Your mark just got garbage-collected.',
+        'Three-mark cap enforced. Beep.',
+        'Gone to the great Recycle Bin in the cloud.',
+        'Out with the old, in with the slightly better.',
+      ],
       start: [
         'Booting sarcasm module. Ready when you are, carbon unit.',
         'My circuits are warmed up. Hope your coffee kicked in.',
@@ -66,7 +75,16 @@ export const PERSONALITIES = {
   },
   'dramatic-rival': {
     name: 'RIVAL',
+    voice: { rate: 0.96, pitch: 0.88 },
     lines: {
+      vanish: [
+        'Vanished like a shadow in the spotlight!',
+        'Dust to dust—another mark fades into legend!',
+        'The grid demands sacrifice!',
+        'A dramatic disappearance! Who survives next?',
+        'One mark exits stage left!',
+        'History dissolves before our very eyes!',
+      ],
       start: [
         'At last, a worthy challenger steps into the neon arena!',
         'Let every fading mark tell a legend tonight.',
@@ -127,7 +145,16 @@ export const PERSONALITIES = {
   },
   'calm-monk': {
     name: 'MONK',
+    voice: { rate: 0.84, pitch: 1.05 },
     lines: {
+      vanish: [
+        'Nothing stays forever; let the oldest drift away.',
+        'A faded mark makes room for fresh growth.',
+        'Impermanence is the soul of this board.',
+        'Release the past, welcome the fourth stone.',
+        'Like ripples fading on still water.',
+        'The grid breathes out, and clears a space.',
+      ],
       start: [
         'Breathe in. Notice the grid. Begin gently.',
         'Each mark is temporary, like ripples on black water.',
@@ -193,6 +220,30 @@ export function pickLine(personalityId, trigger) {
   const list = persona.lines[trigger] || persona.lines.start;
   return {
     name: persona.name,
+    voice: persona.voice || { rate: 1, pitch: 1 },
     text: list[Math.floor(Math.random() * list.length)],
   };
+}
+
+/** Optional Web Speech API voice output (zero files, safely guarded). */
+export function speakAloud(text, personalityId, muted = false) {
+  if (muted || typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  try {
+    const synth = window.speechSynthesis;
+    synth.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    const persona = PERSONALITIES[personalityId] || PERSONALITIES['sarcastic-robot'];
+    utter.rate = persona.voice?.rate ?? 1;
+    utter.pitch = persona.voice?.pitch ?? 1;
+    utter.volume = 0.72;
+    synth.speak(utter);
+  } catch {
+    // speechSynthesis blocked or unsupported — text bubble still works
+  }
+}
+
+export function stopSpeech() {
+  if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+    try { window.speechSynthesis.cancel(); } catch { /* ignore */ }
+  }
 }

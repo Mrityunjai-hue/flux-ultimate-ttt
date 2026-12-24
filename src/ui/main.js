@@ -12,7 +12,7 @@ import {
   undo,
   WIN_LINES,
 } from '../engine/rules.js';
-import { pickLine, PERSONALITIES } from '../ai/personalities.js';
+import { pickLine, PERSONALITIES, speakAloud, stopSpeech } from '../ai/personalities.js';
 import * as sound from '../audio/sound.js';
 import { showTooltipOnce, replayAllTooltips, dismissActiveTooltip } from './tooltips.js';
 import { showVsScreen } from './vs-screen.js';
@@ -221,16 +221,18 @@ function showNotice(msg, ms = 2200) {
   }, ms);
 }
 
-function speak(trigger) {
-  if (!isCpuMode()) return;
+function speak(trigger, forcePreview = false) {
+  if (!forcePreview && !isCpuMode()) return;
   const { name, text } = pickLine(settings.personality, trigger);
+  speechBubble.dataset.voice = settings.personality;
   speechTag.textContent = name;
   speechText.textContent = text;
   speechBubble.classList.add('visible');
+  speakAloud(text, settings.personality, !settings.soundOn);
   clearTimeout(bubbleTimer);
   bubbleTimer = setTimeout(() => {
     speechBubble.classList.remove('visible');
-  }, 2500);
+  }, 3800);
 }
 
 function isPlayerNearWin() {
@@ -677,12 +679,22 @@ function shakeInvalid(board, cell) {
 
 function syncSettingsControls() {
   document.getElementById('set-mode').value = settings.mode;
+  document.getElementById('title-mode').value = settings.mode;
   document.getElementById('set-opponent').value = settings.opponent;
+  document.getElementById('title-opponent').value = settings.opponent;
   document.getElementById('set-personality').value = settings.personality;
+  document.getElementById('title-personality').value = settings.personality;
   document.getElementById('set-theme').value = settings.theme;
   document.getElementById('title-theme').value = settings.theme;
   document.getElementById('set-board-style').value = settings.boardStyle;
   syncCustomSelects();
+  // Dim CPU Voice selector when Local 2-Player is selected (not used there)
+  const isLocal = settings.opponent === 'local';
+  const titleVoiceField = document.getElementById('title-personality')?.closest('.field');
+  const setVoiceRow = document.getElementById('set-personality')?.closest('.settings-row');
+  if (titleVoiceField) titleVoiceField.style.opacity = isLocal ? '0.45' : '1';
+  if (setVoiceRow) setVoiceRow.style.opacity = isLocal ? '0.45' : '1';
+  if (!settings.soundOn) stopSpeech();
   document.body.dataset.theme = settings.theme;
   document.body.dataset.boardStyle = settings.boardStyle;
   try {
@@ -817,6 +829,7 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
   // Personality reactions (only in CPU mode)
   if (isCpuMode()) {
     const claimEvt = result.events.find((e) => e.type === 'claim');
+    const vanishEvt = result.events.find((e) => e.type === 'vanish');
     if (state.winner === 'O') {
       speak('win');
     } else if (state.winner === 'X') {
@@ -827,6 +840,8 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
       speak(isPlayerNearWin() ? 'nearLoss' : 'playerClaim');
     } else if (!fromCpu && cpuHasImmediateClaim()) {
       speak('blunder');
+    } else if (vanishEvt) {
+      speak('vanish');
     }
   }
 
@@ -1120,6 +1135,15 @@ document.getElementById('title-theme').addEventListener('change', (e) => {
   settings.theme = e.target.value;
   syncSettingsControls();
 });
+document.getElementById('title-opponent').addEventListener('change', (e) => {
+  settings.opponent = e.target.value;
+  syncSettingsControls();
+});
+document.getElementById('title-personality').addEventListener('change', (e) => {
+  settings.personality = e.target.value;
+  syncSettingsControls();
+  speak('start', true);
+});
 const lobbyUI = createLobbyUI({
   net,
   getMode: () => document.getElementById('title-mode').value || settings.mode,
@@ -1216,8 +1240,8 @@ document.getElementById('set-opponent').addEventListener('change', (e) => {
 });
 document.getElementById('set-personality').addEventListener('change', (e) => {
   settings.personality = e.target.value;
-  document.getElementById('title-personality').value = settings.personality;
-  if (isCpuMode()) speak('start');
+  syncSettingsControls();
+  speak('start', true);
 });
 document.getElementById('set-theme').addEventListener('change', (e) => {
   settings.theme = e.target.value;

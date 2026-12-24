@@ -773,6 +773,13 @@ body[data-turn="O"] .top-bar {
   white-space: nowrap;
 }
 
+.speech-bubble[data-voice="sarcastic-robot"] { border-color: var(--blue); }
+.speech-bubble[data-voice="sarcastic-robot"] .speech-tag { color: var(--blue); }
+.speech-bubble[data-voice="dramatic-rival"] { border-color: var(--orange); }
+.speech-bubble[data-voice="dramatic-rival"] .speech-tag { color: var(--orange); }
+.speech-bubble[data-voice="calm-monk"] { border-color: var(--o); }
+.speech-bubble[data-voice="calm-monk"] .speech-tag { color: var(--o); }
+
 /* ── Action toolbar ────────────────────────────────────────────────────────── */
 .toolbar {
   display: flex;
