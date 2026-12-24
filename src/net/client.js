@@ -153,7 +153,11 @@ export function createNetClient() {
           onRematchStart?.(msg);
         } else if (msg.type === 'rematchWaiting') {
           onRematchWaiting?.(msg);
-        } else if (msg.type === 'opponentDisconnected' || msg.type === 'opponentLeft') {
+        } else if (
+          msg.type === 'opponentDisconnected' ||
+          msg.type === 'opponentReconnected' ||
+          msg.type === 'opponentLeft'
+        ) {
           onOpponentState?.(msg.type);
         } else if (msg.type === 'error') {
           onError?.(msg.message);

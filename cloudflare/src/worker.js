@@ -231,7 +231,11 @@ export class RoomDO extends DurableObject {
         ...mgr.syncPayload(),
       });
       if (mgr.room.started) {
-        this._broadcast({ type: 'roomReady', ...mgr.syncPayload() });
+        if (res.rejoined) {
+          this._broadcast({ type: 'opponentReconnected', name: res.player.name }, ws);
+        } else {
+          this._broadcast({ type: 'roomReady', ...mgr.syncPayload() });
+        }
       }
       return;
     }

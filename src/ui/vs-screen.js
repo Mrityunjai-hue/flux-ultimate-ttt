@@ -54,7 +54,10 @@ export function showVsScreen({
     activeCleanup = () => clearTimeout(exitId);
   };
 
+  const openedAt = performance.now();
   const onKey = (e) => {
+    // Ignore the Enter/Space press that just launched the match
+    if (performance.now() - openedAt < 180) return;
     if (e.key === 'Enter' || e.key === ' ' || e.key === 'Escape') {
       e.preventDefault();
       finish();

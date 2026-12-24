@@ -69,9 +69,54 @@ try {
 
 // Online multiplayer state (null when playing Local / CPU)
 const net = createNetClient();
-let onlineSession = null; // { roomId, role, name, opponentName, seq, awaitingAck, waitingForOpponent, vsShown }
+let onlineSession = null; // { roomId, role, name, opponentName, seq, awaitingAck, waitingForOpponent, opponentLeft, vsShown }
 let armedTapCell = null; // for optional mobile Two-Tap Confirm
 let lastPointerType = 'mouse';
+let resultTimer = null;
+let disconnectTimer = null;
+let disconnectCountdown = null;
+
+function clearOnlineTimers() {
+  clearTimeout(disconnectTimer);
+  clearInterval(disconnectCountdown);
+  disconnectTimer = null;
+  disconnectCountdown = null;
+}
+
+function handleOpponentForfeit(wasActiveMatch) {
+  if (!onlineSession || onlineSession.opponentLeft) return;
+  clearOnlineTimers();
+  onlineSession.opponentLeft = true;
+  onlineSession.awaitingAck = false;
+  onlineSession.waitingForOpponent = false;
+  const oppName = onlineSession.opponentName || 'Opponent';
+  if (wasActiveMatch && state.winner === null) {
+    sessionScore[onlineSession.role] += 1;
+  }
+  syncUI();
+  showResultScreen({
+    outcome: wasActiveMatch && state.winner === null ? 'forfeit' : 'left',
+    winner: onlineSession.role,
+    mode: state.mode,
+    moves: state.moves,
+    countX: state.boards.filter((b) => b.owner === 'X').length,
+    countO: state.boards.filter((b) => b.owner === 'O').length,
+    sessionText: `vs ${oppName}`,
+    opponentLabel: oppName,
+    rematchLabel: 'Find New Match',
+    replayHidden: state.moveLog.length === 0,
+    skipAnim: settings.skipAnim,
+    onBurst: (x, y, c, cnt) => animator.burstAt(x, y, c, cnt),
+    onRematch: () => {
+      net.leaveRoom(false);
+      onlineSession = null;
+      updatePingBadge(null);
+      switchScreen(gameScreen, titleScreen, 'title', () => lobbyUI.open());
+    },
+    onReplay: () => enterReplay(),
+    onViewBoard: () => {},
+  });
+}
 
 const sessionScore = { X: 0, O: 0 };
 let state = createGame(settings.mode);
@@ -210,7 +255,14 @@ function isCpuMode() {
 }
 
 function isOnlineWaiting() {
-  return Boolean(onlineSession && (onlineSession.waitingForOpponent || onlineSession.awaitingAck || state.current !== onlineSession.role));
+  return Boolean(
+    onlineSession && (
+      onlineSession.waitingForOpponent ||
+      onlineSession.opponentLeft ||
+      onlineSession.awaitingAck ||
+      state.current !== onlineSession.role
+    ),
+  );
 }
 
 function updatePingBadge(ms) {
@@ -225,6 +277,9 @@ function updatePingBadge(ms) {
 }
 
 function startOnlineMatch(opts) {
+  clearTimeout(resultTimer);
+  clearOnlineTimers();
+  hideResultScreen();
   cancelPendingAi();
   stopReplay();
   replayBar.hidden = true;
@@ -280,6 +335,18 @@ function startOnlineMatch(opts) {
     onPing: updatePingBadge,
     onError: (err) => {
       showNotice(err || 'Online connection issue.', 3600);
+      if (/full|not found/i.test(String(err || ''))) {
+        clearOnlineTimers();
+        net.leaveRoom(false);
+        onlineSession = null;
+        updatePingBadge(null);
+        switchScreen(gameScreen, titleScreen, 'title', () => lobbyUI.open());
+      }
+    },
+    onClose: () => {
+      if (onlineSession && !onlineSession.opponentLeft) {
+        showNotice('Connection dropped — return to lobby if it does not recover.', 5000);
+      }
     },
     onJoined: (msg) => {
       if (!onlineSession) return;
@@ -298,6 +365,7 @@ function startOnlineMatch(opts) {
     },
     onRoomReady: (msg) => {
       if (!onlineSession) return;
+      clearOnlineTimers();
       onlineSession.waitingForOpponent = false;
       onlineSession.seq = msg.seq;
       const opp = msg.players?.find((p) => p.role !== onlineSession.role);
@@ -353,8 +421,30 @@ function startOnlineMatch(opts) {
       syncUI();
     },
     onOpponentState: (evtType) => {
-      if (evtType === 'opponentDisconnected') showNotice('Opponent reconnecting…', 4000);
-      if (evtType === 'opponentLeft') showNotice('Opponent left the room.', 4500);
+      if (!onlineSession || onlineSession.opponentLeft) return;
+      if (evtType === 'opponentReconnected') {
+        clearOnlineTimers();
+        showNotice(`${onlineSession.opponentName} reconnected!`, 2400);
+        return;
+      }
+      if (evtType === 'opponentLeft') {
+        handleOpponentForfeit(state.moves > 0 && state.winner === null);
+        return;
+      }
+      if (evtType === 'opponentDisconnected') {
+        clearOnlineTimers();
+        let secs = 20;
+        showNotice(`Opponent disconnected — waiting ${secs}s to reconnect…`, 21000);
+        disconnectCountdown = setInterval(() => {
+          secs -= 1;
+          if (secs > 0) {
+            showNotice(`Opponent disconnected — waiting ${secs}s to reconnect…`, 2000);
+          }
+        }, 1000);
+        disconnectTimer = setTimeout(() => {
+          handleOpponentForfeit(state.moves > 0 && state.winner === null);
+        }, 20000);
+      }
     },
   });
 }
@@ -554,8 +644,10 @@ function syncUI() {
   if (!gameScreen.hidden) {
     requestAnimationFrame(() => animator.updateActiveFrame(state.forced, state.winner !== null));
   }
-  winPanel.hidden = state.winner === null;
-  if (state.winner !== null) {
+  winPanel.hidden = state.winner === null && !onlineSession?.opponentLeft;
+  if (onlineSession?.opponentLeft && state.winner === null) {
+    winTitle.textContent = state.moves > 0 ? 'Forfeit Victory!' : 'Opponent Left';
+  } else if (state.winner !== null) {
     winTitle.textContent = `${state.winner} Wins (${state.mode === 'quick' ? 'Quick' : 'Classic'})`;
   } else if (onlineSession?.waitingForOpponent) {
     statusLine.textContent = `Room ${onlineSession.roomId} — waiting for friend to join…`;
@@ -683,7 +775,8 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
       ? endOnline.opponentName
       : (PERSONALITIES[settings.personality]?.name || 'CPU');
     const delay = settings.skipAnim ? 120 : 680;
-    setTimeout(() => {
+    clearTimeout(resultTimer);
+    resultTimer = setTimeout(() => {
       if (state !== endState) return;
       showResultScreen({
         outcome,
@@ -781,6 +874,8 @@ function exitReplay() {
 
 function startNewMatch(showClash = false) {
   sound.init();
+  clearTimeout(resultTimer);
+  clearOnlineTimers();
   hideResultScreen();
   stopReplay();
   replayBar.hidden = true;
@@ -788,6 +883,17 @@ function startNewMatch(showClash = false) {
   liveWinLineBackup = null;
   cancelPendingAi();
   if (onlineSession) {
+    if (onlineSession.opponentLeft) {
+      net.leaveRoom(false);
+      onlineSession = null;
+      updatePingBadge(null);
+      switchScreen(gameScreen, titleScreen, 'title', () => lobbyUI.open());
+      return;
+    }
+    if (onlineSession.waitingForOpponent) {
+      showNotice('Still waiting for your friend to join…', 2400);
+      return;
+    }
     net.voteRematch();
     showNotice('Rematch vote sent — waiting for opponent…', 3000);
     return;
@@ -842,6 +948,7 @@ function startNewMatch(showClash = false) {
 
 function handleUndo() {
   if (isReplayActive() || state.history.length === 0) return;
+  clearTimeout(resultTimer);
   hideResultScreen();
   cancelPendingAi();
   const plies = settings.opponent === 'local' ? 1 : state.current === 'O' ? 1 : 2;
@@ -1036,6 +1143,8 @@ document.getElementById('btn-rematch').addEventListener('click', () => startNewM
 document.getElementById('btn-win-rematch').addEventListener('click', () => startNewMatch(false));
 document.getElementById('btn-undo').addEventListener('click', handleUndo);
 document.getElementById('btn-title').addEventListener('click', () => {
+  clearTimeout(resultTimer);
+  clearOnlineTimers();
   hideResultScreen();
   cancelPendingAi();
   exitReplay();

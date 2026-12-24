@@ -35,7 +35,7 @@ export function hideResultScreen() {
 }
 
 export function showResultScreen({
-  outcome, // 'win' | 'lose' | 'draw' | 'pvp'
+  outcome, // 'win' | 'lose' | 'draw' | 'pvp' | 'forfeit' | 'left'
   winner, // 'X' | 'O' | null
   mode,
   moves,
@@ -43,6 +43,8 @@ export function showResultScreen({
   countO,
   sessionText,
   opponentLabel,
+  rematchLabel = null,
+  replayHidden = false,
   skipAnim = false,
   onBurst = null,
   onRematch = null,
@@ -65,7 +67,7 @@ export function showResultScreen({
   const crackEl = document.getElementById('res-icon-lose');
 
   const isLose = outcome === 'lose';
-  const isDraw = outcome === 'draw';
+  const isDraw = outcome === 'draw' || outcome === 'left';
   const cls = isLose ? 'res-lose' : isDraw ? 'res-draw' : 'res-win';
 
   overlay.dataset.winner = winner || 'none';
@@ -75,28 +77,39 @@ export function showResultScreen({
 
   if (crownEl) crownEl.hidden = isLose || isDraw;
   if (crackEl) crackEl.hidden = !isLose;
+  replayBtn.hidden = Boolean(replayHidden);
 
-  if (isLose) {
+  if (outcome === 'forfeit') {
+    titleEl.textContent = 'FORFEIT WIN';
+    subEl.textContent = `${opponentLabel || 'Your opponent'} left the match. Victory is yours!`;
+    badgeEl.textContent = 'OPPONENT DISCONNECTED';
+    rematchBtn.textContent = rematchLabel || 'Find New Match';
+  } else if (outcome === 'left') {
+    titleEl.textContent = 'OPPONENT LEFT';
+    subEl.textContent = `${opponentLabel || 'Your opponent'} exited the room.`;
+    badgeEl.textContent = 'ROOM CLOSED';
+    rematchBtn.textContent = rematchLabel || 'Find New Match';
+  } else if (isLose) {
     titleEl.textContent = DEFEAT_TITLES[Math.floor(Math.random() * DEFEAT_TITLES.length)];
     subEl.textContent = DEFEAT_LINES[Math.floor(Math.random() * DEFEAT_LINES.length)];
     badgeEl.textContent = `CRUSHED BY ${String(opponentLabel || 'OPPONENT').toUpperCase()}`;
-    rematchBtn.textContent = 'Revenge Rematch';
+    rematchBtn.textContent = rematchLabel || 'Revenge Rematch';
     if (!reduced) sound.play('defeat');
   } else if (isDraw) {
     titleEl.textContent = 'STALEMATE';
     subEl.textContent = 'All nine gardens fought to an exact deadlock.';
     badgeEl.textContent = `${mode === 'quick' ? 'QUICK' : 'CLASSIC'} · TIED`;
-    rematchBtn.textContent = 'Rematch';
+    rematchBtn.textContent = rematchLabel || 'Rematch';
   } else if (outcome === 'pvp') {
     titleEl.textContent = `${winner} WINS`;
     subEl.textContent = `Player ${winner} sealed the grid in ${moves} moves.`;
     badgeEl.textContent = `${mode === 'quick' ? 'QUICK' : 'CLASSIC'} · LOCAL PVP`;
-    rematchBtn.textContent = 'Rematch';
+    rematchBtn.textContent = rematchLabel || 'Rematch';
   } else {
     titleEl.textContent = VICTORY_TITLES[Math.floor(Math.random() * VICTORY_TITLES.length)];
     subEl.textContent = VICTORY_LINES[Math.floor(Math.random() * VICTORY_LINES.length)];
     badgeEl.textContent = `${mode === 'quick' ? 'QUICK' : 'CLASSIC'} · ${winner} TRIUMPHS`;
-    rematchBtn.textContent = 'Play Again';
+    rematchBtn.textContent = rematchLabel || 'Play Again';
   }
 
   statsEl.innerHTML = '';

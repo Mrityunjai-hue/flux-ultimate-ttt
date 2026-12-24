@@ -112,14 +112,13 @@
   letter-spacing: -0.05em;
   color: var(--text);
   text-shadow: 0 6px 28px color-mix(in srgb, var(--bg) 82%, transparent);
-  animation: title-rise 520ms var(--ease-spring) 120ms both,
-             title-float 4.8s ease-in-out 720ms infinite;
-  will-change: transform, opacity;
+  animation: title-float 4.8s ease-in-out infinite;
+  transition: transform 200ms var(--ease-spring);
+  will-change: transform;
   cursor: default;
 }
 
 .title-heading:hover {
-  animation-play-state: running;
   transform: scale(1.045);
 }
 
@@ -131,25 +130,23 @@
   max-width: 460px;
   line-height: 1.5;
   text-shadow: 0 2px 16px color-mix(in srgb, var(--bg) 94%, transparent);
-  animation: fade-up 460ms var(--ease-glide) 220ms both;
 }
 
 .btn-start-hero {
+  opacity: 1;
   box-shadow: 5px 5px 0 var(--o);
   min-width: 210px;
-  margin-top: 2px;
-  animation: fade-up 480ms var(--ease-spring) 420ms both,
-             start-pulse 3.2s ease-in-out 1.1s infinite;
+  transition: transform 180ms var(--ease-spring),
+              box-shadow 180ms var(--ease-spring),
+              border-color 140ms var(--ease-glide);
 }
 
 .btn-start-hero:hover:not(:disabled) {
-  animation: none;
   transform: translate(-2px, -2px) scale(1.02);
   box-shadow: 7px 7px 0 var(--o);
 }
 
 .btn-start-hero:active:not(:disabled) {
-  animation: none;
   transform: translate(3px, 3px) scale(0.97);
   box-shadow: 2px 2px 0 var(--o);
 }
@@ -1012,6 +1009,7 @@ body[data-turn="O"] .top-bar {
 }
 
 .btn-online-hero {
+  opacity: 1;
   background: color-mix(in srgb, var(--bg) 56%, transparent);
   backdrop-filter: blur(10px);
   border: 1.5px solid var(--blue);
@@ -1024,7 +1022,9 @@ body[data-turn="O"] .top-bar {
   padding: 0 22px;
   min-height: 48px;
   box-shadow: 5px 5px 0 var(--blue);
-  animation: fade-up 480ms var(--ease-spring) 470ms both;
+  transition: transform 180ms var(--ease-spring),
+              box-shadow 180ms var(--ease-spring),
+              border-color 140ms var(--ease-glide);
 }
 
 .btn-online-hero:hover:not(:disabled) {
