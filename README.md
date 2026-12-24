@@ -1,8 +1,42 @@
-# FLUX — Ultimate Tic Tac Toe
+# FLUX — Ultimate Tic Tac Toe (Vanishing Marks Edition)
 
-Ultimate Tic Tac Toe with a **vanishing-marks rule**, built with zero dependencies (plain HTML, CSS, ES modules, Web Worker AI, Web Audio synthesis, and pooled canvas particles) and styled with the AWS Builder identity.
+> **Built with Kiro** as part of an **AWS Student Builder Group (SBG), HBTU Kanpur** workshop project.
 
-## How to Run
+FLUX takes classic Ultimate Tic Tac Toe and adds a **per-board vanishing-marks twist**: each player can hold at most **3 marks** on any mini-board. Place your 4th mark there and your oldest dissolves into energy particles flying straight into the new mark — so **mini-boards can never fill up and games never stall in a draw.**
+
+Zero frameworks, zero bundlers, zero runtime dependencies. Pure **HTML, CSS, JavaScript ES modules**, a **Web Worker alpha-beta AI**, **Web Audio synthesis**, and a **pooled 300-particle rAF canvas**.
+
+---
+
+## Features
+
+- **Vanishing-Marks Engine (`/src/engine`)** — Pure, DOM-free rules engine with strict event-ordered output (`place → [vanish] → [claim] → send → [macroWin | stall | overtime]`) and immutable history snapshots.
+- **Two Game Modes:**
+  - **Classic** — claim 3 mini-boards in a row (row, column, or diagonal).
+  - **Quick** — first player to claim any 3 mini-boards wins.
+- **Stall Cap & Sudden-Death Overtime** — after 60 total moves, more claimed boards wins; ties trigger **Overtime** (next claim wins).
+- **Web Worker CPU AI (`/src/ai`)** — alpha-beta search with move ordering and iterative deepening (`Easy`, `Medium`, `Hard`, plus `Hint`), with 2s random-move fallback and 3 playful personalities (**ROBO-X**, **RIVAL**, **MONK**).
+- **Customizable Board Designs** — 4 token-driven themes (**Builder Neon**, **Midnight Blueprint**, **Solar Ember**, **High-Contrast Mono**) × 3 tile styles (**Sharp**, **Rounded**, **Glass**), persisted safely in `localStorage`.
+- **Signature Visuals & Motion** — `transform`/`opacity`-only 60fps animations, pooled 300-particle canvas, energy-transfer vanish particles, curved Bezier send preview arcs & move comets, gliding active-board focus frame, claim laser + inward collapse, `VANISH CLAIM!` callout, winner mosaic ripple, and full `prefers-reduced-motion` + `Skip animations` support.
+- **Playable Title Demo** — tap any cell on the home-screen 3×3 preview grid to test vanishing energy particles before starting a match.
+- **Synthesized Web Audio** — tick on place, filtered-noise whoosh on vanish, rising arpeggio on claim, win fanfare, overtime pulse (zero audio files), plus guarded mobile haptic feedback.
+- **Replay, Undo & Accessibility** — move-log replay at 4× speed with scrubber, unlimited undo vs CPU (1 ply local 2-player), guided one-time tooltips (`?`), custom accessible dropdowns with live theme swatches, full keyboard navigation, and portrait/landscape mobile layouts.
+- **Planned Next (see implementation plan):** portal-fixed dropdowns, touch-safe mobile hit testing, non-overlapping mobile popovers, lingering CPU move arc, **Live Online Lobby** with random matchmaking (`"Not enough players online"` state), and **Remote PvP** room codes for playing with friends.
+
+---
+
+## Rules
+
+1. **9 mini-boards** arranged in a 3×3 macro grid (boards and cells indexed `0–8`). **X** moves first.
+2. **Sending rule:** the cell you play chooses which mini-board your opponent must play in next. If that board is already claimed, they get **free choice** among unclaimed boards.
+3. **Per-board vanishing:** each player can have at most **3 marks** on any single mini-board. Placing a 4th removes that player's oldest mark there **before** checking for a win.
+4. **Claiming:** three in a row after vanish claims the mini-board permanently as a flat color tile with a black geometric glyph (cross-flower for X, half-circle + dot for O).
+5. **No draws on mini-boards:** at most 6 marks fit on 9 cells, so play always stays dynamic.
+6. **End conditions:** Classic (3 claimed boards in a row), Quick (any 3 claimed boards), all 9 claimed (most boards wins), or 60-move stall cap (most boards wins; tie triggers **Overtime** sudden death).
+
+---
+
+## Run Locally
 
 ES modules and Web Workers require HTTP (opening `index.html` over `file://` shows an instructional overlay).
 
@@ -10,54 +44,95 @@ ES modules and Web Workers require HTTP (opening `index.html` over `file://` sho
 python -m http.server 8080
 ```
 
-Then open `http://localhost:8080` in a modern browser.
+Open **http://localhost:8080** in your browser.
 
-To run the engine unit and invariant tests:
+To run the engine unit & property-based invariant tests (Node.js 20+):
 
 ```bash
 node --test
 ```
 
-## Rules
+### Share on Local Wi-Fi
 
-- **9 mini-boards** arranged in a 3×3 macro grid (cells and boards indexed `0–8`). **X** moves first.
-- **Sending rule:** the cell you play chooses which mini-board your opponent must play in next. If that target board is already claimed, your opponent gets **free choice** among unclaimed boards.
-- **Per-board vanishing:** each player can have at most **3 marks** on any single mini-board. Placing a 4th mark on that board removes that player's oldest mark there before checking for a claim.
-- **Move resolution & event order:** `place → [vanish] → [claim] → send → [macroWin | stall | overtime]`.
-- **No draws on mini-boards:** at most 6 marks fit on a 9-cell board, so mini-boards never fill up.
-- **Claiming:** three in a row after vanish claims a mini-board permanently as a flat color tile with a black geometric glyph.
-- **Modes:**
-  - **Classic:** claim 3 mini-boards in a row.
-  - **Quick:** first player to claim any 3 mini-boards wins.
-- **End conditions:** if all 9 boards are claimed or the **60-move stall cap** is reached, more claimed boards wins. If tied at 60 moves, **Overtime** starts and the next claim wins.
+```bash
+python -m http.server 8080 --bind 0.0.0.0
+```
 
-## Deploy (Netlify)
+Check your `IPv4 Address` via `ipconfig` (Windows) and share `http://<IPv4>:8080`.
 
-FLUX needs no build step. `netlify.toml` is preconfigured with `publish = "."`.
+---
 
-- **Netlify Drop:** drag `F:\TicTacToe` onto <https://app.netlify.com/drop>
-- **CLI:**
-  ```powershell
+## Deploy
+
+### Netlify (zero build step)
+`netlify.toml` is preconfigured with `publish = "."`, security headers, and UTF-8 JS MIME headers.
+- **Netlify Drop:** drag this folder onto <https://app.netlify.com/drop>
+- **Netlify CLI:**
+  ```bash
   npx --yes netlify-cli deploy --prod --dir=.
   ```
-- **Git:** push to GitHub, then connect the repo in Netlify (build command: blank, publish directory: `.`).
+- **Git Connect:** connect this GitHub repo in Netlify (leave **Build command** blank, set **Publish directory** to `.`).
+
+### GitHub Pages
+Enable **Settings → Pages → Deploy from branch** (`master`, `/ (root)`).
+
+---
 
 ## Controls
 
-- **Mouse / Touch:** hover (or focus) to preview your mark and which mark would vanish in pink; click/tap to place.
+- **Mouse / Touch:** hover (desktop) to preview your mark, pink vanish target, `CLAIM` badge, and curved send arc; click or tap to place.
 - **Keyboard:**
-  - `Arrow` keys — move between cells (wraps across adjacent boards)
+  - `Arrow` keys — move between cells (wraps across adjacent boards) with live previews
   - `Tab` / `Shift+Tab` — switch between unclaimed mini-boards
   - `Enter` / `Space` — place mark
-  - `U` — undo (unlimited vs CPU, 1 ply in local 2-player)
+  - `U` — undo (both plies vs CPU, 1 ply in local 2-player)
   - `?` — replay guided tips
+  - `Escape` — close open dropdowns or Settings drawer
 
-## Architecture
+---
 
-- `index.html` — title screen, game shell, `file://` guard, settings drawer, footer (`AWS Student Builder Group` / `HBTU Kanpur`).
-- `styles/` — `tokens.css` (all color & motion variables), `base.css`, `board.css`, `effects.css`, `ui.css`.
-- `src/engine/` — pure functions with zero DOM access (`rules.js`, `ai-eval.js`).
-- `src/ai/` — module Web Worker (`worker.js` with alpha-beta, move ordering, iterative deepening, Easy/Medium/Hard/Hint) and `personalities.js` (`ROBO-X`, `RIVAL`, `MONK`).
-- `src/ui/` — `main.js`, `render.js`, `animate.js`, `particles.js` (pooled 300-particle rAF canvas), `tooltips.js`, `replay.js`.
-- `src/audio/sound.js` — Web Audio API synthesis (tick, whoosh, rising claim arpeggio, win fanfare, overtime pulse).
-- `tests/engine.test.js` — `node:test` suite covering rules, event ordering, history invariants, and 100 seeded random games.
+## Project Structure
+
+```text
+├── index.html               # Title screen, game shell, file:// guard, settings, footer
+├── netlify.toml             # Zero-build static Netlify config & headers
+├── styles/
+│   ├── tokens.css           # All colors, 4 themes, tile styles, easing & timing tokens
+│   ├── base.css             # Reset, typography, 5x5 mosaic backdrop, canvas layer
+│   ├── board.css            # Macro grid, mini-boards, cells, marks, gliding frame, callout
+│   ├── effects.css          # Transform/opacity keyframes & reduced-motion rules
+│   └── ui.css               # Title hero, HUD, custom dropdowns, drawer, responsive layouts
+├── src/
+│   ├── engine/
+│   │   ├── rules.js         # Pure game state & event-ordered rules (zero DOM)
+│   │   └── ai-eval.js       # Heuristic evaluation & alpha-beta move ordering
+│   ├── ai/
+│   │   ├── worker.js        # ES-module Web Worker AI (Easy / Medium / Hard / Hint)
+│   │   └── personalities.js # ROBO-X, RIVAL, and MONK one-liners
+│   ├── ui/
+│   │   ├── main.js          # Event coordinator, keyboard nav, worker & UI glue
+│   │   ├── render.js        # Pure DOM renderer, minimap, mark pips, playable title demo
+│   │   ├── animate.js       # Sequenced event timeline, active frame, callouts, mosaic wave
+│   │   ├── particles.js     # Pooled 300-particle rAF canvas, Bezier send arcs & comets
+│   │   ├── select.js        # Accessible custom dropdown enhancement
+│   │   ├── tooltips.js      # Guided one-time tips with sessionStorage fallback
+│   │   └── replay.js        # 4x move-log replay engine with scrubber
+│   └── audio/
+│       └── sound.js         # Web Audio API synthesis (no external files)
+└── tests/
+    └── engine.test.js       # 42 unit & 100-game seeded property tests (node:test)
+```
+
+---
+
+## Credits
+
+- **Built with [Kiro](https://kiro.dev)** during an **AWS Student Builder Group (SBG), HBTU Kanpur** workshop.
+- Inspired by the **AWS Builder Center** visual identity (no AWS logo is drawn or reproduced).
+- Fonts: **Space Grotesk** and **IBM Plex Mono**.
+
+---
+
+## License
+
+MIT — feel free to fork, remix, and share.
