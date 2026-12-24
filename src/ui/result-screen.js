@@ -31,6 +31,7 @@ export function hideResultScreen() {
   const overlay = document.getElementById('result-overlay');
   if (!overlay) return;
   overlay.classList.remove('res-active', 'res-win', 'res-lose', 'res-draw', 'res-reduced', 'res-exit');
+  overlay.style.opacity = '';
   overlay.hidden = true;
 }
 
@@ -50,6 +51,7 @@ export function showResultScreen({
   onRematch = null,
   onReplay = null,
   onViewBoard = null,
+  onMenu = null,
 }) {
   const overlay = document.getElementById('result-overlay');
   if (!overlay) return;
@@ -63,6 +65,7 @@ export function showResultScreen({
   const rematchBtn = document.getElementById('btn-res-rematch');
   const replayBtn = document.getElementById('btn-res-replay');
   const viewBtn = document.getElementById('btn-res-view');
+  const menuBtn = document.getElementById('btn-res-menu');
   const crownEl = document.getElementById('res-icon-win');
   const crackEl = document.getElementById('res-icon-lose');
 
@@ -140,8 +143,10 @@ export function showResultScreen({
   rematchBtn.onclick = () => dismiss(onRematch);
   replayBtn.onclick = () => dismiss(onReplay);
   viewBtn.onclick = () => dismiss(onViewBoard);
+  if (menuBtn) menuBtn.onclick = () => dismiss(onMenu);
 
   overlay.hidden = false;
+  overlay.style.opacity = '1';
   void overlay.offsetWidth;
   overlay.classList.add('res-active');
 

@@ -98,14 +98,21 @@ export function createNetClient() {
 
   async function fetchLeaderboard() {
     const base = getWsUrl();
-    if (!base) return [];
+    if (!base) return { ok: false, top: [], reason: 'no-url' };
+    const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const tid = ctrl ? setTimeout(() => ctrl.abort(), 6000) : 0;
     try {
-      const res = await fetch(`${base}/leaderboard`);
-      if (!res.ok) return [];
+      const res = await fetch(`${base}/leaderboard`, {
+        cache: 'no-store',
+        signal: ctrl ? ctrl.signal : undefined,
+      });
+      if (!res.ok) return { ok: false, top: [], reason: `http-${res.status}` };
       const data = await res.json();
-      return Array.isArray(data.top) ? data.top : [];
+      return { ok: true, top: Array.isArray(data.top) ? data.top : [] };
     } catch {
-      return [];
+      return { ok: false, top: [], reason: 'network' };
+    } finally {
+      if (tid) clearTimeout(tid);
     }
   }
 

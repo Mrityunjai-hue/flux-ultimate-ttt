@@ -171,6 +171,24 @@ function clearOnlineTimers() {
   disconnectCountdown = null;
 }
 
+function returnToMenu() {
+  stopFuse();
+  clearTimeout(resultTimer);
+  clearOnlineTimers();
+  hideResultScreen();
+  cancelPendingAi();
+  exitReplay();
+  if (onlineSession) {
+    net.leaveRoom(true);
+    onlineSession = null;
+    updatePingBadge(null);
+  }
+  animator.clearPreviewArc();
+  animator.clearParticles();
+  animator.resetMosaicColors();
+  switchScreen(gameScreen, titleScreen, 'title');
+}
+
 function handleOpponentForfeit(wasActiveMatch) {
   if (!onlineSession || onlineSession.opponentLeft) return;
   stopFuse();
@@ -204,6 +222,7 @@ function handleOpponentForfeit(wasActiveMatch) {
     },
     onReplay: () => enterReplay(),
     onViewBoard: () => {},
+    onMenu: returnToMenu,
   });
 }
 
@@ -487,6 +506,25 @@ function startOnlineMatch(opts) {
       const log = msg.state.moveLog || [];
       lastMove = log.length ? log[log.length - 1] : null;
       syncUI();
+      if (state.winner !== null && document.getElementById('result-overlay')?.hidden) {
+        const outcome = state.winner === onlineSession.role ? 'win' : 'lose';
+        showResultScreen({
+          outcome,
+          winner: state.winner,
+          mode: state.mode,
+          moves: state.moves,
+          countX: state.boards.filter((b) => b.owner === 'X').length,
+          countO: state.boards.filter((b) => b.owner === 'O').length,
+          sessionText: `vs ${onlineSession.opponentName}`,
+          opponentLabel: onlineSession.opponentName,
+          skipAnim: settings.skipAnim,
+          onBurst: (x, y, c, cnt) => animator.burstAt(x, y, c, cnt),
+          onRematch: () => startNewMatch(false),
+          onReplay: () => enterReplay(),
+          onViewBoard: () => {},
+          onMenu: returnToMenu,
+        });
+      }
     },
     onMoveRejected: (msg) => {
       if (!onlineSession) return;
@@ -928,10 +966,13 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
     const oppLabel = endOnline
       ? endOnline.opponentName
       : (PERSONALITIES[settings.personality]?.name || 'CPU');
-    const delay = settings.skipAnim ? 120 : 680;
+    const delay = settings.skipAnim ? 120 : 520;
     clearTimeout(resultTimer);
+    const endMoves = endState.moves;
+    const endWinner = endState.winner;
     resultTimer = setTimeout(() => {
-      if (state !== endState) return;
+      // Compare winner + move count instead of object identity so online resync never cancels the result screen
+      if (state.winner !== endWinner || state.moves !== endMoves) return;
       showResultScreen({
         outcome,
         winner: endState.winner,
@@ -957,6 +998,7 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
         },
         onReplay: () => enterReplay(),
         onViewBoard: () => {},
+        onMenu: returnToMenu,
       });
     }, delay);
   } else {
@@ -1330,23 +1372,7 @@ document.getElementById('btn-online').addEventListener('click', () => {
 document.getElementById('btn-rematch').addEventListener('click', () => startNewMatch(false));
 document.getElementById('btn-win-rematch').addEventListener('click', () => startNewMatch(false));
 document.getElementById('btn-undo').addEventListener('click', handleUndo);
-document.getElementById('btn-title').addEventListener('click', () => {
-  stopFuse();
-  clearTimeout(resultTimer);
-  clearOnlineTimers();
-  hideResultScreen();
-  cancelPendingAi();
-  exitReplay();
-  if (onlineSession) {
-    net.leaveRoom(true);
-    onlineSession = null;
-    updatePingBadge(null);
-  }
-  animator.clearPreviewArc();
-  animator.clearParticles();
-  animator.resetMosaicColors();
-  switchScreen(gameScreen, titleScreen, 'title');
-});
+document.getElementById('btn-title').addEventListener('click', returnToMenu);
 document.getElementById('btn-hint').addEventListener('click', requestHint);
 
 // Sound, Help, Settings

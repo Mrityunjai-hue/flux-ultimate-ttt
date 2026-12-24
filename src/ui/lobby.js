@@ -47,6 +47,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
       p.hidden = !on;
       p.classList.toggle('active', on);
     });
+    if (id === 'ranks') loadLeaderboard();
   };
 
   tabs.forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
@@ -103,13 +104,13 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
     }
   }
 
-  function renderLeaderboard(top) {
+  function renderLeaderboard(top, emptyMsg = 'No ranked matches yet — play one to claim #1!') {
     if (!lbEl) return;
     lbEl.innerHTML = '';
     if (!top || top.length === 0) {
       const li = document.createElement('li');
       li.className = 'online-empty';
-      li.textContent = 'No ranked matches yet — play one to claim #1!';
+      li.textContent = emptyMsg;
       lbEl.append(li);
       return;
     }
@@ -131,14 +132,33 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
     });
   }
 
+  function loadLeaderboard() {
+    if (!getWsUrl()) {
+      renderLeaderboard([], 'Configure an online server URL to load rankings.');
+      return;
+    }
+    net.fetchLeaderboard()
+      .then((res) => {
+        // Support both { ok, top } and legacy array shapes safely
+        if (Array.isArray(res)) {
+          renderLeaderboard(res);
+        } else if (res && res.ok) {
+          renderLeaderboard(res.top);
+        } else {
+          renderLeaderboard([], 'Could not reach leaderboard right now. Tap Rankings to retry.');
+        }
+      })
+      .catch(() => renderLeaderboard([], 'Could not reach leaderboard right now. Tap Rankings to retry.'));
+  }
+
   function connect() {
+    loadLeaderboard();
     if (!getWsUrl()) {
       countEl.textContent = '0';
       setStatus('Online server not configured yet. Deploy /cloudflare or enter its URL in Server Settings below.', 'warn');
       return;
     }
     setStatus('Connecting to online lobby…');
-    net.fetchLeaderboard().then(renderLeaderboard);
     net.connectLobby({
       name: playerName(),
       mode: getMode(),
