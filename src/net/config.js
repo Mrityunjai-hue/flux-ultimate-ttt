@@ -4,7 +4,7 @@
  * (or set it from the Lobby's Server Settings / window.FLUX_WS_URL).
  */
 
-export const DEFAULT_WS_URL = '';
+export const DEFAULT_WS_URL = 'https://flux-multiplayer.flux-mj.workers.dev';
 
 export function getWsUrl() {
   if (typeof window !== 'undefined' && window.FLUX_WS_URL) {
