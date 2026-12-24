@@ -98,7 +98,12 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
       const nm = document.createElement('span');
       nm.textContent = u.name;
       const badge = document.createElement('em');
-      badge.textContent = u.status === 'queued' ? 'Waiting' : u.status === 'playing' ? 'In match' : 'Online';
+      const modeTag = u.mode === 'quick' ? 'Quick' : 'Classic';
+      badge.textContent = u.status === 'queued'
+        ? `Searching · ${modeTag}`
+        : u.status === 'playing'
+          ? `In match · ${modeTag}`
+          : 'Online';
       li.append(dot, nm, badge);
       listEl.append(li);
     }
@@ -167,7 +172,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
       onLeaderboard: renderLeaderboard,
       onQueueStatus: (msg) => {
         if (msg.notEnoughPlayers) {
-          setStatus('Not enough players online — waiting for a challenger…', 'warn');
+          setStatus(msg.message || 'Not enough players online — waiting for a challenger…', 'warn');
           btnCpuFallback.hidden = false;
         }
       },

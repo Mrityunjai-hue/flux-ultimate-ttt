@@ -178,6 +178,23 @@ export class LobbyDO extends DurableObject {
     if (ws && u) ws.serializeAttachment({ id: u.id, name: u.name, mode: u.mode, status: u.status });
   }
 
+  /** Rebuild/prune in-memory lobby strictly from live attached WebSockets. */
+  _syncFromSockets() {
+    const liveIds = new Set();
+    for (const ws of this.ctx.getWebSockets()) {
+      const meta = ws.deserializeAttachment();
+      if (!meta?.id) continue;
+      liveIds.add(meta.id);
+      const u = this.lobby.upsertUser(meta.id, meta.name, meta.mode);
+      if (meta.status && u.status !== meta.status) {
+        u.status = meta.status;
+      }
+    }
+    for (const id of Array.from(this.lobby.users.keys())) {
+      if (!liveIds.has(id)) this.lobby.removeUser(id);
+    }
+  }
+
   async webSocketMessage(ws, raw) {
     let msg;
     try { msg = JSON.parse(raw); } catch { return; }
@@ -190,6 +207,7 @@ export class LobbyDO extends DurableObject {
     }
 
     if (msg.type === 'hello') {
+      this._syncFromSockets();
       const u = this.lobby.upsertUser(meta.id, msg.name, msg.mode);
       this._saveStatus(u.id);
       this._send(ws, { type: 'welcome', id: u.id, name: u.name });
@@ -199,10 +217,11 @@ export class LobbyDO extends DurableObject {
     }
 
     if (msg.type === 'queue') {
+      this._syncFromSockets();
       const mode = msg.mode === 'quick' ? 'quick' : 'classic';
-      this.lobby.upsertUser(meta.id, msg.name || meta.name, mode);
-      this.lobby.enqueue(meta.id, mode);
-      this._saveStatus(meta.id);
+      const user = this.lobby.upsertUser(meta.id, msg.name || meta.name, mode);
+      this.lobby.enqueue(user.id, mode);
+      this._saveStatus(user.id);
 
       const { matches, waiting } = this.lobby.pairQueued(mode);
       for (const m of matches) {
@@ -214,14 +233,28 @@ export class LobbyDO extends DurableObject {
         if (s1) this._send(s1, { type: 'matchFound', roomId: m.roomId, mode: m.mode, role: p1.role, opponent: p2.name });
         if (s2) this._send(s2, { type: 'matchFound', roomId: m.roomId, mode: m.mode, role: p2.role, opponent: p1.name });
       }
+      const otherMode = mode === 'quick' ? 'classic' : 'quick';
+      const waitingOtherMode = Array.from(this.lobby.users.values()).filter(
+        (u) => u.status === 'queued' && u.mode === otherMode,
+      ).length;
+      const idleOthers = Array.from(this.lobby.users.values()).filter(
+        (u) => u.status === 'idle' && u.id !== user.id,
+      ).length;
       for (const waitId of waiting) {
         const sw = this._socketById(waitId);
         if (sw) {
+          const msgText = waitingOtherMode > 0
+            ? `1+ player is waiting in ${otherMode.toUpperCase()} mode — switch mode to match instantly!`
+            : idleOthers > 0
+              ? `Waiting — ${idleOthers} player${idleOthers > 1 ? 's' : ''} online (not searching yet).`
+              : 'Not enough players online — waiting for a challenger…';
           this._send(sw, {
             type: 'queueStatus',
             status: 'waiting',
             notEnoughPlayers: true,
-            message: 'Not enough players online — waiting for a challenger…',
+            waitingOtherMode,
+            idleOthers,
+            message: msgText,
           });
         }
       }

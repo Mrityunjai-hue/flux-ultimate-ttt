@@ -72,6 +72,7 @@ function makeSocket(path, handlers) {
 
 export function createNetClient() {
   let lobbyConn = null;
+  let pendingQueue = null;
   let roomConn = null;
   let roomMeta = null;
 
@@ -80,6 +81,10 @@ export function createNetClient() {
     lobbyConn = makeSocket('/ws/lobby', {
       onOpen: (send) => {
         send({ type: 'hello', name, mode });
+        if (pendingQueue) {
+          send({ type: 'queue', name: pendingQueue.name, mode: pendingQueue.mode });
+          pendingQueue = null;
+        }
         onOpen?.();
       },
       onPing,
@@ -124,10 +129,17 @@ export function createNetClient() {
   }
 
   function queueRandom(name, mode) {
-    return Boolean(lobbyConn?.send({ type: 'queue', name, mode }));
+    if (lobbyConn?.send({ type: 'queue', name, mode })) {
+      pendingQueue = null;
+      return true;
+    }
+    // Buffer queue intent if socket is still CONNECTING so it is never silently dropped
+    pendingQueue = { name, mode };
+    return Boolean(lobbyConn);
   }
 
   function cancelQueue() {
+    pendingQueue = null;
     lobbyConn?.send({ type: 'cancelQueue' });
   }
 
