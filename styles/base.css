@@ -30,6 +30,8 @@ select,
 input {
   font: inherit;
   color: inherit;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
 }
 
 button {
@@ -40,9 +42,14 @@ button {
   min-height: 44px;
   min-width: 44px;
   padding: 0 14px;
+  user-select: none;
   transition: transform var(--dur-fast) var(--ease-spring),
               border-color var(--dur-fast) var(--ease-glide),
               opacity var(--dur-fast) var(--ease-glide);
+}
+
+body.scroll-locked {
+  overflow: hidden;
 }
 
 button:hover:not(:disabled) {

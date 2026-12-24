@@ -156,9 +156,9 @@ export class ParticleSystem {
     this.previewArc = null;
   }
 
-  /** Animated comet flying along a curved Bezier path to the destination board. */
-  emitSendComet(fromX, fromY, toX, toY, color) {
-    this.comets.push({ fromX, fromY, toX, toY, color, life: 0, maxLife: 0.34 });
+  /** Animated comet flying along a curved Bezier path (optional longer linger for opponent moves). */
+  emitSendComet(fromX, fromY, toX, toY, color, maxLife = 0.36, linger = 0) {
+    this.comets.push({ fromX, fromY, toX, toY, color, life: 0, maxLife, linger, bursted: false });
     this._ensureLoop();
   }
 
@@ -219,32 +219,48 @@ export class ParticleSystem {
       ctx.restore();
     }
 
-    // Draw flying send comets
+    // Draw flying send comets (with optional lingering fade trail for opponent/CPU moves)
     for (let i = this.comets.length - 1; i >= 0; i--) {
       const c = this.comets[i];
       c.life += dt;
+      const total = c.maxLife + (c.linger || 0);
       const t = Math.min(1, c.life / c.maxLife);
       const eased = 1 - Math.pow(1 - t, 3);
       const head = this._quadPoint(c.fromX, c.fromY, c.toX, c.toY, eased);
-      const tailT = Math.max(0, eased - 0.28);
+      const tailT = c.linger ? 0 : Math.max(0, eased - 0.28);
       const tail = this._quadPoint(c.fromX, c.fromY, c.toX, c.toY, tailT);
+      const fade = c.life <= c.maxLife
+        ? 0.92
+        : Math.max(0, 1 - (c.life - c.maxLife) / Math.max(0.01, c.linger)) * 0.72;
 
       ctx.save();
       ctx.strokeStyle = c.color;
-      ctx.lineWidth = 3.5;
-      ctx.globalAlpha = (1 - t * 0.65) * 0.9;
+      ctx.lineWidth = c.linger ? 2.8 : 3.5;
+      ctx.globalAlpha = fade;
+      if (c.life > c.maxLife) ctx.setLineDash([6, 5]);
       ctx.beginPath();
       ctx.moveTo(tail.x, tail.y);
       ctx.quadraticCurveTo(head.cx, head.cy, head.x, head.y);
       ctx.stroke();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(head.x, head.y, 4, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.setLineDash([]);
+      if (c.life <= c.maxLife) {
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(head.x, head.y, 4, 0, Math.PI * 2);
+        ctx.fill();
+      } else {
+        ctx.fillStyle = c.color;
+        ctx.beginPath();
+        ctx.arc(c.toX, c.toY, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+      }
       ctx.restore();
 
-      if (c.life >= c.maxLife) {
-        this.emitBurst(c.toX, c.toY, c.color, 10);
+      if (!c.bursted && c.life >= c.maxLife) {
+        c.bursted = true;
+        this.emitBurst(c.toX, c.toY, c.color, c.linger ? 14 : 10);
+      }
+      if (c.life >= total) {
         this.comets.splice(i, 1);
       }
     }

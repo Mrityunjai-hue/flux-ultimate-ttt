@@ -1,0 +1,17 @@
+# FLUX — Cloudflare Workers + SQLite Durable Objects (Free plan: never expires, zero cold start)
+# Deploy once from /cloudflare with:  npx wrangler deploy
+name = "flux-multiplayer"
+main = "src/worker.js"
+compatibility_date = "2026-01-01"
+
+[[durable_objects.bindings]]
+name = "LOBBY"
+class_name = "LobbyDO"
+
+[[durable_objects.bindings]]
+name = "ROOM"
+class_name = "RoomDO"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["LobbyDO", "RoomDO"]

@@ -287,6 +287,33 @@
   animation: macro-line-slash 460ms var(--ease-glide) forwards;
 }
 
+/* Heroic P1 vs P2 match-intro clash keyframes */
+@keyframes vs-slide-in-l {
+  from { transform: translateX(-105%); }
+  to { transform: translateX(0); }
+}
+@keyframes vs-slide-in-r {
+  from { transform: translateX(105%); }
+  to { transform: translateX(0); }
+}
+@keyframes vs-slide-out-l {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(-105%); opacity: 0.4; }
+}
+@keyframes vs-slide-out-r {
+  from { transform: translateX(0); opacity: 1; }
+  to { transform: translateX(105%); opacity: 0.4; }
+}
+@keyframes vs-slam {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(2.1); }
+  70% { opacity: 1; transform: translate(-50%, -50%) scale(0.94); }
+  100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+}
+@keyframes vs-center-out {
+  from { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+  to { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
+}
+
 /* Reduced motion & Skip animations toggle */
 @media (prefers-reduced-motion: reduce) {
   *,

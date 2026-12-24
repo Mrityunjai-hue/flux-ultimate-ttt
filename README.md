@@ -20,8 +20,11 @@ Zero frameworks, zero bundlers, zero runtime dependencies. Pure **HTML, CSS, Jav
 - **Signature Visuals & Motion** — `transform`/`opacity`-only 60fps animations, pooled 300-particle canvas, energy-transfer vanish particles, curved Bezier send preview arcs & move comets, gliding active-board focus frame, claim laser + inward collapse, `VANISH CLAIM!` callout, winner mosaic ripple, and full `prefers-reduced-motion` + `Skip animations` support.
 - **Playable Title Demo** — tap any cell on the home-screen 3×3 preview grid to test vanishing energy particles before starting a match.
 - **Synthesized Web Audio** — tick on place, filtered-noise whoosh on vanish, rising arpeggio on claim, win fanfare, overtime pulse (zero audio files), plus guarded mobile haptic feedback.
-- **Replay, Undo & Accessibility** — move-log replay at 4× speed with scrubber, unlimited undo vs CPU (1 ply local 2-player), guided one-time tooltips (`?`), custom accessible dropdowns with live theme swatches, full keyboard navigation, and portrait/landscape mobile layouts.
-- **Planned Next (see implementation plan):** portal-fixed dropdowns, touch-safe mobile hit testing, non-overlapping mobile popovers, lingering CPU move arc, **Live Online Lobby** with random matchmaking (`"Not enough players online"` state), and **Remote PvP** room codes for playing with friends.
+- **Replay, Undo & Accessibility** — move-log replay at 4× speed with scrubber, unlimited undo vs CPU (1 ply local 2-player), guided one-time tooltips (`?`), portal-fixed custom dropdowns with live theme swatches (never clipped behind buttons), touch-safe mobile controls with optional **Two-Tap Confirm**, lingering curved opponent-move arc, full keyboard navigation, and portrait/landscape mobile layouts.
+- **Heroic `P1 vs P2` Match Intro** — split diagonal Purple (`X`) vs Green (`O`) clash screen with `VS` slam, spark burst, and Web Audio impact hit (skippable on tap/`Enter`, reduced-motion safe).
+- **Online Arena & Remote PvP (`/cloudflare` + `/src/net`)** — powered by **Cloudflare Workers + SQLite Durable Objects** (Free plan: never expires, never pauses, zero cold start, `100k req/day`):
+  - Live online player directory with random 2-by-2 matchmaking and explicit **`"Not enough players online"`** state for solo/odd players.
+  - Friend PvP rooms with 5-char codes, `?room=CODE` invite links, native mobile share, optimistic frame-0 prediction, monotonic `seq`/hash ACK sync, live ping pill, and phone-lock auto-rejoin.
 
 ---
 
@@ -72,6 +75,18 @@ Check your `IPv4 Address` via `ipconfig` (Windows) and share `http://<IPv4>:8080
   npx --yes netlify-cli deploy --prod --dir=.
   ```
 - **Git Connect:** connect this GitHub repo in Netlify (leave **Build command** blank, set **Publish directory** to `.`).
+
+### Online Multiplayer Backend (Cloudflare Workers + SQLite Durable Objects)
+
+Free plan never expires, never pauses for inactivity, and has zero cold start.
+
+```bash
+cd cloudflare
+npx wrangler login
+npx wrangler deploy
+```
+
+Copy your deployed `https://flux-multiplayer.<subdomain>.workers.dev` URL into `DEFAULT_WS_URL` in `src/net/config.js` (or paste it straight into the Online Arena's **Server Settings** in the browser).
 
 ### GitHub Pages
 Enable **Settings → Pages → Deploy from branch** (`master`, `/ (root)`).

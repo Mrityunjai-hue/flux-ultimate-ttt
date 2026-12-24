@@ -407,33 +407,32 @@
 }
 
 .cselect-menu {
-  position: absolute;
-  top: calc(100% + 4px);
+  position: fixed;
+  top: 0;
   left: 0;
-  right: 0;
   min-width: 185px;
+  max-height: min(260px, 50vh);
+  overflow-y: auto;
   list-style: none;
   background: var(--surface-raised);
   border: 1px solid var(--blue);
   border-radius: var(--radius);
-  box-shadow: 0 14px 36px color-mix(in srgb, var(--bg) 82%, transparent);
+  box-shadow: 0 18px 44px color-mix(in srgb, var(--bg) 88%, transparent);
   padding: 4px;
-  z-index: 95;
+  z-index: 1200;
   opacity: 0;
   transform: translateY(-6px) scale(0.97);
   transform-origin: top center;
-  transition: opacity 160ms var(--ease-glide), transform 200ms var(--ease-spring);
+  transition: opacity 150ms var(--ease-glide), transform 190ms var(--ease-spring);
   pointer-events: none;
 }
 
-.cselect.open-up .cselect-menu {
-  top: auto;
-  bottom: calc(100% + 4px);
+.cselect-menu.open-up {
   transform: translateY(6px) scale(0.97);
   transform-origin: bottom center;
 }
 
-.cselect.open .cselect-menu {
+.cselect-menu.open {
   opacity: 1;
   transform: translateY(0) scale(1);
   pointer-events: auto;
@@ -734,17 +733,17 @@ body[data-turn="O"] .top-bar {
   color: var(--orange);
 }
 
-/* ── Floating speech bubble (zero dead vertical gap above board) ───────────── */
+/* ── Floating speech bubble (docked above toolbar — NEVER covers top HUD) ─── */
 .bubble-wrap {
   position: fixed;
-  top: max(12px, env(safe-area-inset-top));
+  bottom: max(76px, calc(env(safe-area-inset-bottom) + 68px));
   left: 50%;
   transform: translateX(-50%);
-  z-index: 45;
+  z-index: 40;
   display: flex;
   justify-content: center;
   pointer-events: none;
-  width: min(calc(100vw - 24px), 560px);
+  width: min(calc(100vw - 16px), 520px);
 }
 
 .speech-bubble {
@@ -1000,6 +999,354 @@ body[data-turn="O"] .top-bar {
 .legend-inline {
   justify-content: flex-start;
   gap: 10px;
+}
+
+/* ── Title CTA row & Online button ─────────────────────────────────────────── */
+.title-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 12px;
+  margin-top: 2px;
+}
+
+.btn-online-hero {
+  background: color-mix(in srgb, var(--bg) 56%, transparent);
+  backdrop-filter: blur(10px);
+  border: 1.5px solid var(--blue);
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.98rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: 0 22px;
+  min-height: 48px;
+  box-shadow: 5px 5px 0 var(--blue);
+  animation: fade-up 480ms var(--ease-spring) 470ms both;
+}
+
+.btn-online-hero:hover:not(:disabled) {
+  transform: translate(-2px, -2px);
+  box-shadow: 7px 7px 0 var(--blue);
+}
+
+.btn-online-hero:active:not(:disabled) {
+  transform: translate(3px, 3px);
+  box-shadow: 2px 2px 0 var(--blue);
+}
+
+/* ── Live network ping pill ────────────────────────────────────────────────── */
+.net-ping {
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 2px 6px;
+  border: 1px solid var(--line);
+  color: var(--o);
+}
+.net-ping[data-quality="warn"] { color: var(--orange); border-color: var(--orange); }
+.net-ping[data-quality="bad"] { color: var(--pink); border-color: var(--pink); }
+
+/* ── Online Lobby & Friend PvP modal ───────────────────────────────────────── */
+.lobby-panel {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  width: min(460px, calc(100vw - 20px));
+  max-height: calc(100dvh - 28px);
+  overflow-y: auto;
+  z-index: 65;
+  background: color-mix(in srgb, var(--surface) 92%, transparent);
+  backdrop-filter: blur(16px);
+  border: 1.5px solid var(--blue);
+  box-shadow: 0 20px 56px color-mix(in srgb, var(--bg) 82%, transparent);
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  transform: translate(-50%, -46%) scale(0.95);
+  opacity: 0;
+  transition: transform 240ms var(--ease-spring), opacity 180ms var(--ease-glide);
+}
+
+.lobby-panel.open {
+  transform: translate(-50%, -50%) scale(1);
+  opacity: 1;
+}
+
+.lobby-input {
+  width: 100%;
+  min-height: 44px;
+  padding: 0 10px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+
+.lobby-status {
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.lobby-status[data-tone="warn"] {
+  border-color: var(--orange);
+  color: var(--orange);
+}
+
+.lobby-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.lobby-actions .btn-primary {
+  flex: 1;
+  min-width: 180px;
+}
+
+.lobby-section {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+
+.lobby-section h3 {
+  font-size: 0.82rem;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.online-list {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  max-height: 150px;
+  overflow-y: auto;
+}
+
+.online-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 0.8rem;
+}
+
+.online-user em {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.online-empty {
+  font-size: 0.78rem;
+  color: var(--muted);
+  padding: 6px 2px;
+}
+
+.presence-dot {
+  width: 8px;
+  height: 8px;
+  display: inline-block;
+  background: var(--o);
+}
+.presence-dot.queued { background: var(--orange); }
+.presence-dot.playing { background: var(--x); }
+
+.lobby-friend-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.join-group {
+  display: flex;
+  gap: 6px;
+  flex: 1;
+  min-width: 180px;
+}
+
+.code-input {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  text-align: center;
+  font-weight: 700;
+}
+
+.room-share-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--o);
+  background: var(--bg);
+}
+
+.room-code-badge {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 1.15rem;
+  letter-spacing: 0.18em;
+  color: var(--o);
+  margin-right: auto;
+}
+
+.lobby-server-details summary {
+  font-size: 0.74rem;
+  color: var(--muted);
+  cursor: pointer;
+  min-height: 32px;
+  display: flex;
+  align-items: center;
+}
+
+.server-url-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+/* ── Heroic P1 vs P2 match-intro clash overlay ─────────────────────────────── */
+.vs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  overflow: hidden;
+  cursor: pointer;
+  background: color-mix(in srgb, var(--bg) 78%, transparent);
+  backdrop-filter: blur(8px);
+}
+
+.vs-half {
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  will-change: transform, opacity;
+}
+
+.vs-left {
+  background: color-mix(in srgb, var(--x) 88%, var(--bg));
+  transform: translateX(-105%);
+}
+
+.vs-right {
+  background: color-mix(in srgb, var(--o) 88%, var(--bg));
+  transform: translateX(105%);
+}
+
+.vs-overlay.vs-active .vs-left {
+  animation: vs-slide-in-l 420ms var(--ease-spring) forwards;
+}
+.vs-overlay.vs-active .vs-right {
+  animation: vs-slide-in-r 420ms var(--ease-spring) forwards;
+}
+.vs-overlay.vs-exit .vs-left {
+  animation: vs-slide-out-l 260ms var(--ease-glide) forwards;
+}
+.vs-overlay.vs-exit .vs-right {
+  animation: vs-slide-out-r 260ms var(--ease-glide) forwards;
+}
+.vs-overlay.vs-exit .vs-center {
+  animation: vs-center-out 180ms var(--ease-glide) forwards;
+}
+
+.vs-player-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  color: var(--bg);
+  text-align: center;
+}
+
+.vs-glyph {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(3.4rem, 11vw, 6.4rem);
+  line-height: 0.9;
+}
+
+.vs-name {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(1.1rem, 3.6vw, 2rem);
+  letter-spacing: -0.01em;
+  max-width: 40vw;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vs-you {
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 2px 8px;
+}
+
+.vs-center {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.4);
+  opacity: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.vs-overlay.vs-active .vs-center {
+  animation: vs-slam 440ms var(--ease-spring) 280ms forwards;
+}
+
+.vs-badge {
+  background: var(--text);
+  color: var(--bg);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: clamp(2rem, 7vw, 3.6rem);
+  padding: 6px 18px;
+  box-shadow: 6px 6px 0 var(--bg);
+  letter-spacing: 0.04em;
+}
+
+.vs-mode-tag,
+.vs-first-tag {
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  padding: 4px 10px;
+}
+
+.vs-overlay.vs-reduced .vs-left,
+.vs-overlay.vs-reduced .vs-right {
+  transform: translateX(0);
+  animation: none !important;
+}
+.vs-overlay.vs-reduced .vs-center {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+  animation: none !important;
 }
 
 /* ── Required Footer (never draw AWS logo) ─────────────────────────────────── */

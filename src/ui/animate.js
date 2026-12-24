@@ -178,10 +178,11 @@ export function createAnimator(canvas, dom, macroGrid, mosaicEl) {
   }
 
   /** Sequenced non-blocking event micro-timeline. */
-  function play(events, skipFlag = false) {
+  function play(events, skipFlag = false, opts = {}) {
     if (shouldSkip(skipFlag)) return;
     clearPreviewArc();
 
+    const linger = opts.isOpponentMove ? 1.25 : 0;
     const hadVanish = events.some((e) => e.type === 'vanish');
     let lastPlace = null;
 
@@ -237,7 +238,7 @@ export function createAnimator(canvas, dom, macroGrid, mosaicEl) {
           const toEl = dom.boards[evt.toBoard];
           const a = centerOf(fromEl);
           const b = centerOf(toEl);
-          particles.emitSendComet(a.x, a.y, b.x, b.y, getVarColor('--blue'));
+          particles.emitSendComet(a.x, a.y, b.x, b.y, getVarColor(opts.isOpponentMove ? '--orange' : '--blue'), 0.36, linger);
         }, 90);
       } else if (evt.type === 'macroWin' || (evt.type === 'stall' && evt.winner)) {
         schedule(() => {
@@ -255,8 +256,13 @@ export function createAnimator(canvas, dom, macroGrid, mosaicEl) {
     }
   }
 
+  function burstAt(x, y, colorVar = '--text', count = 36) {
+    particles.emitBurst(x, y, getVarColor(colorVar), count);
+  }
+
   return {
     play,
+    burstAt,
     updateActiveFrame,
     playBoardWaveIn,
     emitVanishTransfer,

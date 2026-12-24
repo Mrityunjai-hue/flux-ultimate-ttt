@@ -81,6 +81,14 @@ export function showTooltipOnce(id, anchorEl) {
   renderTip(id, TIPS[id], anchorEl);
 }
 
+export function dismissActiveTooltip() {
+  queue = [];
+  if (activeBox) {
+    activeBox.remove();
+    activeBox = null;
+  }
+}
+
 export function replayAllTooltips(anchorEl) {
   clearSeen();
   queue = [

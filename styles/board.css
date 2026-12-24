@@ -171,24 +171,26 @@ body[data-overtime="true"] .mini-board[data-owner="null"] {
   min-height: 0;
   aspect-ratio: 1;
   overflow: hidden;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   transition: transform var(--dur-fast) var(--ease-spring),
               opacity var(--dur-fast) var(--ease-glide),
               border-color var(--dur-fast) var(--ease-glide);
 }
 
-.mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
-  border-color: var(--muted);
-  transform: scale(1.045);
-}
-
-body[data-turn="X"] .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
-  border-color: color-mix(in srgb, var(--x) 70%, var(--text));
-  box-shadow: inset 0 0 12px color-mix(in srgb, var(--x) 18%, transparent);
-}
-
-body[data-turn="O"] .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
-  border-color: color-mix(in srgb, var(--o) 70%, var(--text));
-  box-shadow: inset 0 0 12px color-mix(in srgb, var(--o) 18%, transparent);
+@media (hover: hover) {
+  .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
+    border-color: var(--muted);
+    transform: scale(1.045);
+  }
+  body[data-turn="X"] .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
+    border-color: color-mix(in srgb, var(--x) 70%, var(--text));
+    box-shadow: inset 0 0 12px color-mix(in srgb, var(--x) 18%, transparent);
+  }
+  body[data-turn="O"] .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):hover {
+    border-color: color-mix(in srgb, var(--o) 70%, var(--text));
+    box-shadow: inset 0 0 12px color-mix(in srgb, var(--o) 18%, transparent);
+  }
 }
 
 .mini-board[data-active="true"] .cell:not([data-mark="X"]):not([data-mark="O"]):active {
@@ -382,9 +384,16 @@ body[data-turn="O"] .mini-board[data-active="true"] .cell:not([data-mark="X"]):n
 
 /* Last-move spotlight corner ring so you never hunt across 81 cells */
 .cell[data-last-move="true"] {
-  border-color: color-mix(in srgb, var(--text) 78%, var(--blue));
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--text) 48%, transparent);
+  border-color: var(--text);
+  box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--text) 78%, var(--blue)),
+              0 0 14px color-mix(in srgb, var(--blue) 42%, transparent);
+  animation: last-move-pulse 1.3s ease-in-out infinite alternate;
   z-index: 4;
+}
+
+@keyframes last-move-pulse {
+  from { opacity: 0.9; }
+  to { opacity: 1; }
 }
 
 /* Crisp CLAIM micro-badge when hovering/focusing a winning cell */

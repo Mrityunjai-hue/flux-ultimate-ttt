@@ -112,6 +112,11 @@ export function play(type, claimerBoardCount = 1) {
   } else if (type === 'overtime') {
     playTone(110, 0, 0.32, 'sawtooth', 0.2, 82);
     playTone(110, 0.36, 0.32, 'sawtooth', 0.2, 82);
+  } else if (type === 'vs') {
+    // Punchy heroic clash chord for P1 vs P2 intro
+    playTone(146.83, 0, 0.38, 'sawtooth', 0.16, 110);
+    playTone(220, 0.04, 0.42, 'triangle', 0.24);
+    playTone(440, 0.06, 0.28, 'triangle', 0.18, 659.25);
   }
 }
 

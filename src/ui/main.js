@@ -12,9 +12,12 @@ import {
   undo,
   WIN_LINES,
 } from '../engine/rules.js';
-import { pickLine } from '../ai/personalities.js';
+import { pickLine, PERSONALITIES } from '../ai/personalities.js';
 import * as sound from '../audio/sound.js';
-import { showTooltipOnce, replayAllTooltips } from './tooltips.js';
+import { showTooltipOnce, replayAllTooltips, dismissActiveTooltip } from './tooltips.js';
+import { showVsScreen } from './vs-screen.js';
+import { createNetClient } from '../net/client.js';
+import { createLobbyUI } from './lobby.js';
 import {
   initReplay,
   seekReplay,
@@ -48,17 +51,26 @@ const settings = {
   soundOn: true,
   volume: 0.4,
   skipAnim: false,
+  twoTap: false,
 };
 
-// Restore saved board design safely
+// Restore saved board design & preferences safely
 try {
   const savedTheme = localStorage.getItem('flux-theme');
   const savedStyle = localStorage.getItem('flux-board-style');
+  const savedTwoTap = localStorage.getItem('flux-two-tap');
   if (['builder', 'blueprint', 'ember', 'mono'].includes(savedTheme)) settings.theme = savedTheme;
   if (['sharp', 'soft', 'glass'].includes(savedStyle)) settings.boardStyle = savedStyle;
+  if (savedTwoTap === '1') settings.twoTap = true;
 } catch {
   // localStorage unavailable — keep defaults
 }
+
+// Online multiplayer state (null when playing Local / CPU)
+const net = createNetClient();
+let onlineSession = null; // { roomId, role, name, opponentName, seq, awaitingAck, waitingForOpponent, vsShown }
+let armedTapCell = null; // for optional mobile Two-Tap Confirm
+let lastPointerType = 'mouse';
 
 const sessionScore = { X: 0, O: 0 };
 let state = createGame(settings.mode);
@@ -106,6 +118,7 @@ const replayBar = document.getElementById('replay-bar');
 const replayScrubber = document.getElementById('replay-scrubber');
 const replayLabel = document.getElementById('replay-label');
 const btnReplayToggle = document.getElementById('btn-replay-toggle');
+const netPingEl = document.getElementById('net-ping');
 
 let liveStateBackup = null;
 let liveWinLineBackup = null;
@@ -192,7 +205,156 @@ function isLegal(board, cell) {
 }
 
 function isCpuMode() {
-  return settings.opponent !== 'local';
+  return !onlineSession && settings.opponent !== 'local';
+}
+
+function isOnlineWaiting() {
+  return Boolean(onlineSession && (onlineSession.waitingForOpponent || onlineSession.awaitingAck || state.current !== onlineSession.role));
+}
+
+function updatePingBadge(ms) {
+  if (!netPingEl) return;
+  if (!onlineSession || ms === null || ms === undefined) {
+    netPingEl.hidden = true;
+    return;
+  }
+  netPingEl.hidden = false;
+  netPingEl.textContent = `${ms}ms`;
+  netPingEl.dataset.quality = ms < 80 ? 'good' : ms < 180 ? 'warn' : 'bad';
+}
+
+function startOnlineMatch(opts) {
+  cancelPendingAi();
+  stopReplay();
+  replayBar.hidden = true;
+  state = createGame(opts.mode);
+  settings.mode = opts.mode;
+  winLine = null;
+  hintMove = null;
+  lastMove = null;
+  clearPreview();
+  animator.resetMosaicColors();
+  animator.clearParticles();
+
+  onlineSession = {
+    roomId: opts.roomId,
+    role: opts.role,
+    name: opts.name,
+    opponentName: opts.opponentName || 'Opponent',
+    seq: 0,
+    awaitingAck: false,
+    waitingForOpponent: Boolean(opts.isHostWait),
+    vsShown: false,
+  };
+
+  document.body.dataset.screen = 'game';
+  titleScreen.hidden = true;
+  gameScreen.hidden = false;
+  syncUI();
+  if (opts.isHostWait) {
+    showNotice(`Room ${opts.roomId} created — share the code/link and wait for your friend!`, 6000);
+  }
+
+  const launchVs = (players) => {
+    if (!onlineSession || onlineSession.vsShown) return;
+    onlineSession.vsShown = true;
+    const pX = players?.find((p) => p.role === 'X')?.name || (onlineSession.role === 'X' ? onlineSession.name : onlineSession.opponentName);
+    const pO = players?.find((p) => p.role === 'O')?.name || (onlineSession.role === 'O' ? onlineSession.name : onlineSession.opponentName);
+    showVsScreen({
+      p1Name: pX,
+      p2Name: pO,
+      myRole: onlineSession.role,
+      mode: state.mode,
+      skipAnim: settings.skipAnim,
+      onBurst: (x, y, color, cnt) => animator.burstAt(x, y, color, cnt),
+      onDone: () => animator.playBoardWaveIn(settings.skipAnim),
+    });
+  };
+
+  net.joinRoom({
+    roomId: opts.roomId,
+    mode: opts.mode,
+    name: opts.name,
+    role: opts.role,
+    onPing: updatePingBadge,
+    onError: (err) => {
+      showNotice(err || 'Online connection issue.', 3600);
+    },
+    onJoined: (msg) => {
+      if (!onlineSession) return;
+      onlineSession.role = msg.role;
+      onlineSession.seq = msg.seq;
+      onlineSession.waitingForOpponent = !msg.started;
+      if (msg.state && msg.seq > 0) {
+        state = { ...msg.state, history: [] };
+      }
+      if (msg.started) {
+        const opp = msg.players?.find((p) => p.role !== onlineSession.role);
+        if (opp) onlineSession.opponentName = opp.name;
+        launchVs(msg.players);
+      }
+      syncUI();
+    },
+    onRoomReady: (msg) => {
+      if (!onlineSession) return;
+      onlineSession.waitingForOpponent = false;
+      onlineSession.seq = msg.seq;
+      const opp = msg.players?.find((p) => p.role !== onlineSession.role);
+      if (opp) onlineSession.opponentName = opp.name;
+      launchVs(msg.players);
+      syncUI();
+    },
+    onAck: (msg) => {
+      if (!onlineSession) return;
+      onlineSession.awaitingAck = false;
+      onlineSession.seq = msg.seq;
+      syncUI();
+    },
+    onOpponentMove: (msg) => {
+      if (!onlineSession) return;
+      if (msg.seq <= onlineSession.seq) return; // idempotent guard
+      onlineSession.seq = msg.seq;
+      submitMove(msg.board, msg.cell, false, true);
+    },
+    onResync: (msg) => {
+      if (!onlineSession || !msg.state) return;
+      onlineSession.awaitingAck = false;
+      onlineSession.seq = msg.seq;
+      state = { ...msg.state, history: [] };
+      const log = msg.state.moveLog || [];
+      lastMove = log.length ? log[log.length - 1] : null;
+      syncUI();
+    },
+    onMoveRejected: (msg) => {
+      if (!onlineSession) return;
+      onlineSession.awaitingAck = false;
+      showNotice(msg.error || 'Move synced with server.', 2400);
+      syncUI();
+    },
+    onRematchWaiting: () => {
+      showNotice('Opponent requested a rematch — press Rematch to accept!', 4000);
+    },
+    onRematchStart: (msg) => {
+      if (!onlineSession) return;
+      const me = msg.players?.find((p) => p.name === onlineSession.name);
+      onlineSession.role = me ? me.role : (onlineSession.role === 'X' ? 'O' : 'X');
+      onlineSession.seq = 0;
+      onlineSession.awaitingAck = false;
+      onlineSession.vsShown = false;
+      state = createGame(msg.mode || state.mode);
+      winLine = null;
+      lastMove = null;
+      clearPreview();
+      animator.resetMosaicColors();
+      animator.clearParticles();
+      launchVs(msg.players);
+      syncUI();
+    },
+    onOpponentState: (evtType) => {
+      if (evtType === 'opponentDisconnected') showNotice('Opponent reconnecting…', 4000);
+      if (evtType === 'opponentLeft') showNotice('Opponent left the room.', 4500);
+    },
+  });
 }
 
 function isCpuTurn() {
@@ -346,7 +508,7 @@ function clearPreview() {
 }
 
 function applyPreview(b, c) {
-  if (!isLegal(b, c) || isReplayActive() || isCpuTurn()) {
+  if (!isLegal(b, c) || isReplayActive() || isCpuTurn() || isOnlineWaiting()) {
     if (clearPreview()) syncUI();
     return;
   }
@@ -380,17 +542,23 @@ function syncUI() {
   });
   renderMacroWinLine(winLine);
   document.body.dataset.thinking = String(cpuThinking);
-  sessionScoreEl.textContent = `Session X ${sessionScore.X} — ${sessionScore.O} O`;
-  btnUndo.disabled = state.history.length === 0;
+  sessionScoreEl.textContent = onlineSession
+    ? `Room ${onlineSession.roomId} · You: ${onlineSession.role}`
+    : `Session X ${sessionScore.X} — ${sessionScore.O} O`;
+  btnUndo.disabled = onlineSession !== null || state.history.length === 0;
   btnReplayOpen.disabled = state.moveLog.length === 0;
-  document.getElementById('btn-hint').disabled = state.winner !== null || isCpuTurn();
-  macroGrid.setAttribute('aria-busy', String(cpuThinking));
+  document.getElementById('btn-hint').disabled = onlineSession !== null || state.winner !== null || isCpuTurn();
+  macroGrid.setAttribute('aria-busy', String(cpuThinking || Boolean(onlineSession?.awaitingAck)));
   if (!gameScreen.hidden) {
     requestAnimationFrame(() => animator.updateActiveFrame(state.forced, state.winner !== null));
   }
   winPanel.hidden = state.winner === null;
   if (state.winner !== null) {
     winTitle.textContent = `${state.winner} Wins (${state.mode === 'quick' ? 'Quick' : 'Classic'})`;
+  } else if (onlineSession?.waitingForOpponent) {
+    statusLine.textContent = `Room ${onlineSession.roomId} — waiting for friend to join…`;
+  } else if (onlineSession && state.current !== onlineSession.role) {
+    statusLine.textContent = `${onlineSession.opponentName} (${state.current}) to move…`;
   } else if (cpuThinking) {
     statusLine.innerHTML = `<span class="turn-o">O</span> is thinking…`;
   }
@@ -432,6 +600,13 @@ function syncSettingsControls() {
   document.getElementById('set-sound').checked = settings.soundOn;
   document.getElementById('set-volume').value = String(settings.volume);
   document.getElementById('set-skip-anim').checked = settings.skipAnim;
+  const twoTapEl = document.getElementById('set-two-tap');
+  if (twoTapEl) twoTapEl.checked = settings.twoTap;
+  try {
+    localStorage.setItem('flux-two-tap', settings.twoTap ? '1' : '0');
+  } catch {
+    // ignore storage errors
+  }
   const muteLabel = btnMute.querySelector('.btn-label');
   if (muteLabel) muteLabel.textContent = settings.soundOn ? 'SFX On' : 'Muted';
   btnMute.dataset.muted = String(!settings.soundOn);
@@ -440,15 +615,26 @@ function syncSettingsControls() {
   sound.setVolume(settings.volume);
 }
 
-function submitMove(board, cell, fromCpu = false) {
+function submitMove(board, cell, fromCpu = false, fromRemote = false) {
   if (isReplayActive()) return false;
-  if (!fromCpu && isCpuTurn()) return false;
+  if (!fromCpu && !fromRemote && isCpuTurn()) return false;
+  if (!fromRemote && onlineSession) {
+    if (onlineSession.waitingForOpponent) {
+      showNotice('Waiting for your friend to join…', 2000);
+      return false;
+    }
+    if (onlineSession.awaitingAck || state.current !== onlineSession.role) {
+      shakeInvalid(board, cell);
+      return false;
+    }
+  }
   if (!isLegal(board, cell)) {
     shakeInvalid(board, cell);
     return false;
   }
 
   sound.init();
+  armedTapCell = null;
   const result = applyMove(state, { board, cell });
   state = result.state;
   hintMove = null;
@@ -460,6 +646,12 @@ function submitMove(board, cell, fromCpu = false) {
   lastMove = { board, cell };
   animator.clearPreviewArc();
 
+  if (!fromRemote && onlineSession) {
+    onlineSession.awaitingAck = true;
+    const nextSeq = onlineSession.seq + 1;
+    net.sendMove(nextSeq, board, cell);
+  }
+
   const macroEvt = result.events.find((e) => e.type === 'macroWin');
   if (macroEvt) winLine = macroEvt.winLine;
   if (state.winner !== null) {
@@ -470,7 +662,7 @@ function submitMove(board, cell, fromCpu = false) {
     focusBoard = state.forced;
   }
   syncUI();
-  animator.play(result.events, settings.skipAnim);
+  animator.play(result.events, settings.skipAnim, { isOpponentMove: fromCpu || fromRemote });
   sound.playEvents(result.events, state);
   // Subtle mobile haptics synced to engine event types
   if (result.events.some((e) => e.type === 'macroWin' || (e.type === 'stall' && e.winner))) {
@@ -549,13 +741,19 @@ function exitReplay() {
   syncUI();
 }
 
-function startNewMatch() {
+function startNewMatch(showClash = false) {
   sound.init();
   stopReplay();
   replayBar.hidden = true;
   liveStateBackup = null;
   liveWinLineBackup = null;
   cancelPendingAi();
+  if (onlineSession) {
+    net.voteRematch();
+    showNotice('Rematch vote sent — waiting for opponent…', 3000);
+    return;
+  }
+  updatePingBadge(null);
   state = createGame(settings.mode);
   winLine = null;
   hintMove = null;
@@ -564,24 +762,42 @@ function startNewMatch() {
   sendTargetBoard = null;
   sendFreePreview = false;
   claimPreviewMove = null;
+  armedTapCell = null;
   lastMove = null;
   focusBoard = 4;
   focusCell = 4;
   animator.clearPreviewArc();
   animator.resetMosaicColors();
   animator.clearParticles();
-  if (!titleScreen.hidden) {
-    switchScreen(titleScreen, gameScreen, 'game', () => {
-      syncUI();
+  const runReveal = () => {
+    syncUI();
+    if (showClash) {
+      const p2 = isCpuMode()
+        ? (PERSONALITIES[settings.personality]?.name || 'CPU')
+        : 'Player O';
+      showVsScreen({
+        p1Name: isCpuMode() ? 'You' : 'Player X',
+        p2Name: p2,
+        myRole: isCpuMode() ? 'X' : null,
+        mode: state.mode,
+        skipAnim: settings.skipAnim,
+        onBurst: (x, y, color, cnt) => animator.burstAt(x, y, color, cnt),
+        onDone: () => {
+          animator.playBoardWaveIn(settings.skipAnim);
+          speak('start');
+        },
+      });
+    } else {
       animator.playBoardWaveIn(settings.skipAnim);
       speak('start');
-    });
+    }
+  };
+  if (!titleScreen.hidden) {
+    switchScreen(titleScreen, gameScreen, 'game', runReveal);
   } else {
     document.body.dataset.screen = 'game';
     gameScreen.hidden = false;
-    syncUI();
-    animator.playBoardWaveIn(settings.skipAnim);
-    speak('start');
+    runReveal();
   }
 }
 
@@ -605,6 +821,10 @@ function handleUndo() {
 }
 
 // ── Events ────────────────────────────────────────────────────────────────────
+macroGrid.addEventListener('pointerdown', (e) => {
+  lastPointerType = e.pointerType || 'mouse';
+}, { passive: true });
+
 macroGrid.addEventListener('click', (e) => {
   const cellEl = e.target.closest('.cell');
   if (!cellEl) return;
@@ -612,28 +832,39 @@ macroGrid.addEventListener('click', (e) => {
   const c = Number(cellEl.dataset.cell);
   focusBoard = b;
   focusCell = c;
+
+  // Optional mobile Two-Tap Confirm: first tap previews, second tap places
+  if (settings.twoTap && lastPointerType === 'touch' && isLegal(b, c) && !isOnlineWaiting() && !isCpuTurn()) {
+    if (!armedTapCell || armedTapCell.board !== b || armedTapCell.cell !== c) {
+      armedTapCell = { board: b, cell: c };
+      applyPreview(b, c);
+      return;
+    }
+  }
   submitMove(b, c);
 });
 
+// Mouse-only hover preview so touch taps never mutate DOM between pointerdown & click
 macroGrid.addEventListener('pointerover', (e) => {
+  if (e.pointerType !== 'mouse') return;
   const cellEl = e.target.closest('.cell');
   if (!cellEl) return;
   applyPreview(Number(cellEl.dataset.board), Number(cellEl.dataset.cell));
 });
 
-macroGrid.addEventListener('pointerleave', () => {
+macroGrid.addEventListener('pointerleave', (e) => {
+  if (e.pointerType !== 'mouse') return;
   if (clearPreview()) syncUI();
 });
 
-// Subtle CSS 3D reactive parallax tilt (works on desktop cursor AND mobile touch drag)
+// CSS 3D parallax tilt (desktop mouse only so touch taps never shift under fingers)
 stageWrap.addEventListener('pointermove', (e) => {
-  if (settings.skipAnim) return;
+  if (settings.skipAnim || e.pointerType !== 'mouse') return;
   const rect = stageWrap.getBoundingClientRect();
   const nx = (e.clientX - rect.left) / rect.width - 0.5;
   const ny = (e.clientY - rect.top) / rect.height - 0.5;
-  const strength = e.pointerType === 'touch' ? 7 : 5;
-  macroGrid.style.setProperty('--tilt-x', `${(-ny * strength).toFixed(2)}deg`);
-  macroGrid.style.setProperty('--tilt-y', `${(nx * strength).toFixed(2)}deg`);
+  macroGrid.style.setProperty('--tilt-x', `${(-ny * 5).toFixed(2)}deg`);
+  macroGrid.style.setProperty('--tilt-y', `${(nx * 5).toFixed(2)}deg`);
 });
 
 const resetStageTilt = () => {
@@ -665,14 +896,13 @@ if (titleHero) {
   titleScreen.addEventListener('pointercancel', resetHeroTilt);
 }
 
-// Universal tactile tap bounce (desktop + mobile touch feedback)
+// Remove synchronous reflow from pointerdown so mobile tap clicks are never dropped
 document.addEventListener('pointerdown', (e) => {
-  if (settings.skipAnim) return;
+  if (settings.skipAnim || e.pointerType !== 'mouse') return;
   const el = e.target.closest('.chip, .title-demo, .icon-btn, .cselect-trigger');
   if (!el || el.disabled) return;
   el.classList.remove('tap-pop');
-  void el.offsetWidth;
-  el.classList.add('tap-pop');
+  requestAnimationFrame(() => el.classList.add('tap-pop'));
 });
 
 // Keyboard navigation: Arrows, Tab, Enter/Space, U
@@ -737,18 +967,42 @@ document.getElementById('btn-start').addEventListener('click', () => {
   settings.personality = document.getElementById('title-personality').value;
   settings.theme = document.getElementById('title-theme').value;
   syncSettingsControls();
-  startNewMatch();
+  startNewMatch(true);
 });
 document.getElementById('title-theme').addEventListener('change', (e) => {
   settings.theme = e.target.value;
   syncSettingsControls();
 });
-document.getElementById('btn-rematch').addEventListener('click', startNewMatch);
-document.getElementById('btn-win-rematch').addEventListener('click', startNewMatch);
+const lobbyUI = createLobbyUI({
+  net,
+  getMode: () => document.getElementById('title-mode').value || settings.mode,
+  onPlayCpuFallback: () => {
+    settings.opponent = 'cpu-medium';
+    syncSettingsControls();
+    startNewMatch(true);
+  },
+  onStartOnlineRoom: startOnlineMatch,
+  onOpenChange: (open) => {
+    dismissActiveTooltip();
+    closeCustomSelects();
+    document.body.classList.toggle('scroll-locked', open);
+  },
+});
+document.getElementById('btn-online').addEventListener('click', () => {
+  sound.init();
+  lobbyUI.open();
+});
+document.getElementById('btn-rematch').addEventListener('click', () => startNewMatch(false));
+document.getElementById('btn-win-rematch').addEventListener('click', () => startNewMatch(false));
 document.getElementById('btn-undo').addEventListener('click', handleUndo);
 document.getElementById('btn-title').addEventListener('click', () => {
   cancelPendingAi();
   exitReplay();
+  if (onlineSession) {
+    net.leaveRoom(true);
+    onlineSession = null;
+    updatePingBadge(null);
+  }
   animator.clearPreviewArc();
   animator.clearParticles();
   animator.resetMosaicColors();
@@ -768,7 +1022,10 @@ document.getElementById('btn-help').addEventListener('click', () => {
 let drawerTimer = null;
 function openSettings() {
   clearTimeout(drawerTimer);
+  dismissActiveTooltip();
+  closeCustomSelects();
   syncSettingsControls();
+  document.body.classList.add('scroll-locked');
   settingsScrim.hidden = false;
   settingsPanel.hidden = false;
   requestAnimationFrame(() => {
@@ -779,6 +1036,7 @@ function openSettings() {
 
 function closeSettings() {
   closeCustomSelects();
+  document.body.classList.remove('scroll-locked');
   settingsScrim.classList.remove('open');
   settingsPanel.classList.remove('open');
   clearTimeout(drawerTimer);
@@ -833,6 +1091,11 @@ document.getElementById('set-skip-anim').addEventListener('change', (e) => {
   settings.skipAnim = e.target.checked;
   syncSettingsControls();
 });
+document.getElementById('set-two-tap').addEventListener('change', (e) => {
+  settings.twoTap = e.target.checked;
+  armedTapCell = null;
+  syncSettingsControls();
+});
 
 // Replay controls
 btnReplayOpen.addEventListener('click', enterReplay);
@@ -849,3 +1112,18 @@ replayScrubber.addEventListener('input', (e) => {
 initCustomSelects();
 syncSettingsControls();
 syncUI();
+
+// Auto-open Online Lobby prefilled when opened via a Friend PvP invite link (?room=CODE)
+try {
+  const params = new URLSearchParams(window.location.search);
+  const inviteCode = params.get('room');
+  const inviteMode = params.get('mode');
+  if (inviteMode === 'classic' || inviteMode === 'quick') {
+    settings.mode = inviteMode;
+    document.getElementById('title-mode').value = inviteMode;
+    syncSettingsControls();
+  }
+  if (inviteCode) lobbyUI.open(inviteCode);
+} catch {
+  // ignore malformed URL params
+}

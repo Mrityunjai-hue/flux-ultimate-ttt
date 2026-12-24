@@ -1,0 +1,264 @@
+/**
+ * FLUX — Online Lobby & Remote PvP UI controller.
+ * Manages live online player list, random matchmaking with explicit
+ * "Not enough players online" state, and friend room codes / invite links.
+ */
+
+import { getWsUrl, setWsUrl } from '../net/config.js';
+
+const ROOM_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const makeCode = () => Array.from({ length: 5 }, () => ROOM_CHARS[Math.floor(Math.random() * ROOM_CHARS.length)]).join('');
+
+export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRoom, onOpenChange }) {
+  const scrim = document.getElementById('lobby-scrim');
+  const panel = document.getElementById('lobby-panel');
+  const nameInput = document.getElementById('online-name');
+  const statusEl = document.getElementById('lobby-status');
+  const countEl = document.getElementById('online-count');
+  const listEl = document.getElementById('online-list');
+  const roomBox = document.getElementById('room-share-box');
+  const roomCodeEl = document.getElementById('room-code-display');
+  const joinInput = document.getElementById('join-room-input');
+  const serverInput = document.getElementById('online-server-url');
+  const btnQueue = document.getElementById('btn-find-match');
+  const btnCancelQueue = document.getElementById('btn-cancel-queue');
+  const btnShare = document.getElementById('btn-share-room');
+  const btnCpuFallback = document.getElementById('btn-queue-cpu');
+
+  let activeRoomLink = '';
+  let queued = false;
+  let timer = null;
+
+  // Initialize nickname once per session
+  try {
+    const saved = localStorage.getItem('flux-nickname');
+    nameInput.value = saved || `Builder-${Math.floor(100 + Math.random() * 900)}`;
+  } catch {
+    nameInput.value = `Builder-${Math.floor(100 + Math.random() * 900)}`;
+  }
+  if (serverInput) serverInput.value = getWsUrl();
+  if (btnShare && typeof navigator.share !== 'function') btnShare.hidden = true;
+
+  function playerName() {
+    const val = (nameInput.value || '').trim().slice(0, 18) || 'Builder';
+    try { localStorage.setItem('flux-nickname', val); } catch { /* ignore */ }
+    return val;
+  }
+
+  function setStatus(text, tone = '') {
+    statusEl.textContent = text;
+    statusEl.dataset.tone = tone;
+  }
+
+  function renderPresence(msg) {
+    const users = msg.users || [];
+    countEl.textContent = String(msg.count ?? users.length);
+    listEl.innerHTML = '';
+    if (users.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'online-empty';
+      empty.textContent = 'No players online yet.';
+      listEl.append(empty);
+      return;
+    }
+    for (const u of users) {
+      const li = document.createElement('li');
+      li.className = 'online-user';
+      const dot = document.createElement('i');
+      dot.className = `presence-dot ${u.status || 'idle'}`;
+      const nm = document.createElement('span');
+      nm.textContent = u.name;
+      const badge = document.createElement('em');
+      badge.textContent = u.status === 'queued' ? 'Waiting' : u.status === 'playing' ? 'In match' : 'Online';
+      li.append(dot, nm, badge);
+      listEl.append(li);
+    }
+  }
+
+  function connect() {
+    if (!getWsUrl()) {
+      countEl.textContent = '0';
+      setStatus('Online server not configured yet. Deploy /cloudflare or enter its URL in Server Settings below.', 'warn');
+      return;
+    }
+    setStatus('Connecting to online lobby…');
+    net.connectLobby({
+      name: playerName(),
+      mode: getMode(),
+      onOpen: () => setStatus('Connected. Find a random match or play a friend!'),
+      onPresence: renderPresence,
+      onQueueStatus: (msg) => {
+        if (msg.notEnoughPlayers) {
+          setStatus('Not enough players online — waiting for a challenger…', 'warn');
+          btnCpuFallback.hidden = false;
+        }
+      },
+      onMatchFound: (msg) => {
+        queued = false;
+        btnQueue.hidden = false;
+        btnCancelQueue.hidden = true;
+        btnCpuFallback.hidden = true;
+        close();
+        onStartOnlineRoom({
+          roomId: msg.roomId,
+          mode: msg.mode,
+          role: msg.role,
+          name: playerName(),
+          opponentName: msg.opponent,
+          isMatchmade: true,
+        });
+      },
+      onRoomCreated: (msg) => {
+        showCreatedRoom(msg.roomId, msg.mode);
+      },
+      onError: (err) => setStatus(err, 'warn'),
+      onClose: () => {
+        queued = false;
+        btnQueue.hidden = false;
+        btnCancelQueue.hidden = true;
+      },
+    });
+  }
+
+  function showCreatedRoom(code, mode) {
+    const url = new URL(window.location.href);
+    url.searchParams.set('room', code);
+    url.searchParams.set('mode', mode);
+    activeRoomLink = url.toString();
+    roomCodeEl.textContent = code;
+    roomBox.hidden = false;
+    setStatus(`Room ${code} ready! Share the code or link with your friend.`);
+    // Host joins immediately and waits inside the match screen
+    onStartOnlineRoom({
+      roomId: code,
+      mode,
+      role: 'X',
+      name: playerName(),
+      opponentName: 'Waiting…',
+      isHostWait: true,
+      roomLink: activeRoomLink,
+    });
+  }
+
+  function open(prefillCode = '') {
+    clearTimeout(timer);
+    if (prefillCode) joinInput.value = prefillCode.toUpperCase();
+    scrim.hidden = false;
+    panel.hidden = false;
+    onOpenChange?.(true);
+    requestAnimationFrame(() => {
+      scrim.classList.add('open');
+      panel.classList.add('open');
+    });
+    connect();
+  }
+
+  function close() {
+    if (queued) {
+      net.cancelQueue();
+      queued = false;
+      btnQueue.hidden = false;
+      btnCancelQueue.hidden = true;
+    }
+    net.disconnectLobby();
+    scrim.classList.remove('open');
+    panel.classList.remove('open');
+    onOpenChange?.(false);
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      scrim.hidden = true;
+      panel.hidden = true;
+    }, 220);
+  }
+
+  document.getElementById('btn-lobby-close').addEventListener('click', close);
+  scrim.addEventListener('click', close);
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && !panel.hidden) close();
+  });
+
+  btnQueue.addEventListener('click', () => {
+    if (!getWsUrl()) {
+      setStatus('Online server URL is not configured yet.', 'warn');
+      return;
+    }
+    queued = true;
+    btnQueue.hidden = true;
+    btnCancelQueue.hidden = false;
+    btnCpuFallback.hidden = true;
+    setStatus('Searching for another online player…');
+    net.queueRandom(playerName(), getMode());
+  });
+
+  btnCancelQueue.addEventListener('click', () => {
+    queued = false;
+    btnQueue.hidden = false;
+    btnCancelQueue.hidden = true;
+    btnCpuFallback.hidden = true;
+    net.cancelQueue();
+    setStatus('Matchmaking cancelled.');
+  });
+
+  btnCpuFallback.addEventListener('click', () => {
+    close();
+    onPlayCpuFallback?.();
+  });
+
+  document.getElementById('btn-create-room').addEventListener('click', () => {
+    if (!getWsUrl()) {
+      setStatus('Configure an online server URL below to host a Friend PvP room.', 'warn');
+      return;
+    }
+    const mode = getMode();
+    if (!net.requestCreateRoom(mode)) {
+      showCreatedRoom(makeCode(), mode);
+    }
+  });
+
+  document.getElementById('btn-copy-room').addEventListener('click', async () => {
+    if (!activeRoomLink) return;
+    try {
+      await navigator.clipboard.writeText(activeRoomLink);
+      setStatus('Invite link copied!');
+    } catch {
+      setStatus(`Copy this link: ${activeRoomLink}`);
+    }
+  });
+
+  if (btnShare) {
+    btnShare.addEventListener('click', async () => {
+      if (!activeRoomLink) return;
+      try {
+        await navigator.share({ title: 'Play FLUX with me!', text: `Join my FLUX room: ${roomCodeEl.textContent}`, url: activeRoomLink });
+      } catch { /* user cancelled */ }
+    });
+  }
+
+  document.getElementById('btn-join-room').addEventListener('click', () => {
+    const code = (joinInput.value || '').trim().toUpperCase();
+    if (code.length < 4) {
+      setStatus('Enter a valid 5-character room code.', 'warn');
+      return;
+    }
+    if (!getWsUrl()) {
+      setStatus('Configure an online server URL below to join a Friend PvP room.', 'warn');
+      return;
+    }
+    close();
+    onStartOnlineRoom({
+      roomId: code,
+      mode: getMode(),
+      role: 'O',
+      name: playerName(),
+      opponentName: 'Friend',
+      isJoin: true,
+    });
+  });
+
+  document.getElementById('btn-save-server').addEventListener('click', () => {
+    setWsUrl(serverInput.value);
+    connect();
+  });
+
+  return { open, close };
+}

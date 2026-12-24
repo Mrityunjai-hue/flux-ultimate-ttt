@@ -1,7 +1,7 @@
 /**
  * FLUX — Accessible custom dropdown enhancement for native <select> elements.
- * Keeps the underlying <select> synced and emits real `change` events so
- * existing listeners stay untouched.
+ * Portals the open listbox to document.body with position:fixed so ancestor
+ * transforms, animations, or overflow containers can NEVER clip or hide it.
  */
 
 const THEME_IDS = new Set(['builder', 'blueprint', 'ember', 'mono']);
@@ -9,13 +9,48 @@ const THEME_IDS = new Set(['builder', 'blueprint', 'ember', 'mono']);
 const instances = [];
 let openInstance = null;
 
+function positionMenu(inst) {
+  const rect = inst.trigger.getBoundingClientRect();
+  const margin = 8;
+  const maxW = Math.min(280, window.innerWidth - margin * 2);
+  const width = Math.min(maxW, Math.max(rect.width, 185));
+  const spaceBelow = window.innerHeight - rect.bottom - margin;
+  const spaceAbove = rect.top - margin;
+  const estHeight = Math.min(260, inst.menu.scrollHeight || 220);
+  const openUp = spaceBelow < Math.min(estHeight, 190) && spaceAbove > spaceBelow;
+  const maxH = Math.max(120, Math.min(260, (openUp ? spaceAbove : spaceBelow) - 8));
+
+  let left = rect.left;
+  if (left + width > window.innerWidth - margin) {
+    left = Math.max(margin, window.innerWidth - width - margin);
+  }
+  if (left < margin) left = margin;
+
+  inst.menu.style.width = `${Math.round(width)}px`;
+  inst.menu.style.left = `${Math.round(left)}px`;
+  inst.menu.style.maxHeight = `${Math.round(maxH)}px`;
+  if (openUp) {
+    inst.menu.style.top = 'auto';
+    inst.menu.style.bottom = `${Math.round(window.innerHeight - rect.top + 4)}px`;
+    inst.menu.classList.add('open-up');
+  } else {
+    inst.menu.style.bottom = 'auto';
+    inst.menu.style.top = `${Math.round(rect.bottom + 4)}px`;
+    inst.menu.classList.remove('open-up');
+  }
+}
+
 function closeOpen(restoreFocus = false) {
   if (!openInstance) return;
   const inst = openInstance;
   openInstance = null;
-  inst.wrap.classList.remove('open', 'open-up');
+  inst.wrap.classList.remove('open');
+  inst.menu.classList.remove('open', 'open-up');
   inst.trigger.setAttribute('aria-expanded', 'false');
   inst.menu.hidden = true;
+  if (inst.menu.parentNode === document.body) {
+    inst.wrap.append(inst.menu);
+  }
   if (restoreFocus) inst.trigger.focus();
 }
 
@@ -61,13 +96,13 @@ function enhanceSelect(select) {
   trigger.append(valueWrap, chevron);
 
   const menu = document.createElement('ul');
-  menu.className = 'cselect-menu';
+  menu.className = 'cselect-menu cselect-portal';
   menu.setAttribute('role', 'listbox');
   menu.hidden = true;
 
   const isThemeSelect = select.id.endsWith('-theme');
   const optionEls = [];
-  let activeIdx = select.selectedIndex;
+  let activeIdx = Math.max(0, select.selectedIndex);
 
   const updateTrigger = () => {
     const opt = select.options[select.selectedIndex] || select.options[0];
@@ -88,6 +123,7 @@ function enhanceSelect(select) {
   };
 
   const setActive = (idx) => {
+    if (optionEls.length === 0) return;
     activeIdx = (idx + optionEls.length) % optionEls.length;
     optionEls.forEach((el, i) => el.classList.toggle('active', i === activeIdx));
     optionEls[activeIdx]?.scrollIntoView({ block: 'nearest' });
@@ -127,7 +163,9 @@ function enhanceSelect(select) {
     check.append(cp);
 
     li.append(inner, check);
-    li.addEventListener('pointerenter', () => setActive(idx));
+    li.addEventListener('pointerenter', (e) => {
+      if (e.pointerType === 'mouse') setActive(idx);
+    });
     li.addEventListener('click', (e) => {
       e.stopPropagation();
       choose(idx);
@@ -140,14 +178,16 @@ function enhanceSelect(select) {
     if (openInstance && openInstance !== inst) closeOpen(false);
     openInstance = inst;
     menu.hidden = false;
-    // Flip upward if not enough space below trigger
-    const rect = trigger.getBoundingClientRect();
-    const spaceBelow = window.innerHeight - rect.bottom;
-    wrap.classList.toggle('open-up', spaceBelow < 210 && rect.top > spaceBelow);
-    // Double rAF so CSS transition always fires from closed state
-    requestAnimationFrame(() => wrap.classList.add('open'));
+    // Portal to body so zero ancestor transform/overflow/z-index traps apply
+    document.body.append(menu);
+    positionMenu(inst);
+    requestAnimationFrame(() => {
+      if (openInstance !== inst) return;
+      wrap.classList.add('open');
+      menu.classList.add('open');
+    });
     trigger.setAttribute('aria-expanded', 'true');
-    setActive(select.selectedIndex);
+    setActive(Math.max(0, select.selectedIndex));
   };
 
   const inst = { select, wrap, trigger, menu, updateTrigger };
@@ -208,10 +248,21 @@ export function closeCustomSelects() {
 }
 
 document.addEventListener('click', (e) => {
-  if (openInstance && !openInstance.wrap.contains(e.target)) {
+  if (!openInstance) return;
+  if (!openInstance.wrap.contains(e.target) && !openInstance.menu.contains(e.target)) {
     closeOpen(false);
   }
 });
+
+window.addEventListener('resize', () => {
+  if (openInstance) positionMenu(openInstance);
+}, { passive: true });
+
+window.addEventListener('scroll', (e) => {
+  if (openInstance && e.target !== openInstance.menu) {
+    positionMenu(openInstance);
+  }
+}, { passive: true, capture: true });
 
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && openInstance) {

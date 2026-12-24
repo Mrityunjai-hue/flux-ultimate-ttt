@@ -98,7 +98,10 @@
           </label>
         </div>
 
-        <button id="btn-start" class="btn-primary btn-start-hero" type="button">Start Match</button>
+        <div class="title-cta-row">
+          <button id="btn-start" class="btn-primary btn-start-hero" type="button">Start Match</button>
+          <button id="btn-online" class="btn-online-hero" type="button">Online / PvP</button>
+        </div>
       </div>
     </section>
 
@@ -108,6 +111,7 @@
         <div class="hud-brand">
           <span class="hud-title">FLUX</span>
           <span id="mode-badge" class="mode-badge">Classic</span>
+          <span id="net-ping" class="net-ping" hidden title="Network latency"></span>
         </div>
 
         <div class="hud-stats">
@@ -289,6 +293,10 @@
         <label for="set-skip-anim">Skip animations</label>
         <input id="set-skip-anim" type="checkbox" />
       </div>
+      <div class="settings-row">
+        <label for="set-two-tap">Two-tap confirm (touch)</label>
+        <input id="set-two-tap" type="checkbox" />
+      </div>
     </div>
 
     <div class="settings-group">
@@ -312,6 +320,86 @@
       </div>
     </div>
   </aside>
+
+  <!-- Online Lobby & Friend PvP modal -->
+  <div id="lobby-scrim" class="settings-scrim" hidden aria-hidden="true"></div>
+  <section id="lobby-panel" class="lobby-panel" hidden aria-label="Online lobby and friend PvP">
+    <div class="settings-head">
+      <h2>Online Arena</h2>
+      <button id="btn-lobby-close" type="button" aria-label="Close online lobby">Close</button>
+    </div>
+
+    <div class="lobby-name-row">
+      <label class="field" style="width:100%">
+        Nickname
+        <input id="online-name" class="lobby-input" type="text" maxlength="18" placeholder="Your Builder name" />
+      </label>
+    </div>
+
+    <div id="lobby-status" class="lobby-status" role="status" aria-live="polite">
+      Connect to see online players.
+    </div>
+
+    <div class="lobby-actions">
+      <button id="btn-find-match" class="btn-primary" type="button">Find Random Match</button>
+      <button id="btn-cancel-queue" type="button" hidden>Cancel Search</button>
+      <button id="btn-queue-cpu" type="button" hidden>Play CPU Instead</button>
+    </div>
+
+    <div class="lobby-section">
+      <h3>Players Online (<span id="online-count">0</span>)</h3>
+      <ul id="online-list" class="online-list">
+        <li class="online-empty">Not connected yet.</li>
+      </ul>
+    </div>
+
+    <div class="lobby-section">
+      <h3>Play With a Friend</h3>
+      <div class="lobby-friend-row">
+        <button id="btn-create-room" type="button">Create Room</button>
+        <div class="join-group">
+          <input id="join-room-input" class="lobby-input code-input" type="text" maxlength="6" placeholder="CODE" aria-label="Friend room code" />
+          <button id="btn-join-room" type="button">Join</button>
+        </div>
+      </div>
+      <div id="room-share-box" class="room-share-box" hidden>
+        <span class="room-code-badge" id="room-code-display">-----</span>
+        <button id="btn-copy-room" type="button">Copy Link</button>
+        <button id="btn-share-room" type="button">Share</button>
+      </div>
+    </div>
+
+    <details class="lobby-server-details">
+      <summary>Server Settings</summary>
+      <div class="server-url-row">
+        <input id="online-server-url" class="lobby-input" type="url" placeholder="https://flux-multiplayer.your.workers.dev" aria-label="Multiplayer server URL" />
+        <button id="btn-save-server" type="button">Save</button>
+      </div>
+    </details>
+  </section>
+
+  <!-- Heroic P1 vs P2 match-intro clash overlay -->
+  <div id="vs-overlay" class="vs-overlay" hidden role="dialog" aria-label="Match starting">
+    <div class="vs-half vs-left">
+      <div class="vs-player-card">
+        <span class="vs-glyph x-glyph" aria-hidden="true">X</span>
+        <span id="vs-p1-name" class="vs-name">Player X</span>
+        <span id="vs-p1-you" class="vs-you" hidden>YOU</span>
+      </div>
+    </div>
+    <div class="vs-half vs-right">
+      <div class="vs-player-card">
+        <span class="vs-glyph o-glyph" aria-hidden="true">O</span>
+        <span id="vs-p2-name" class="vs-name">Player O</span>
+        <span id="vs-p2-you" class="vs-you" hidden>YOU</span>
+      </div>
+    </div>
+    <div class="vs-center">
+      <span id="vs-mode-tag" class="vs-mode-tag">CLASSIC · 3 IN A ROW</span>
+      <span class="vs-badge">VS</span>
+      <span class="vs-first-tag">X MOVES FIRST</span>
+    </div>
+  </div>
 
   <!-- Guided tooltip container -->
   <div id="tooltip-root" aria-live="polite"></div>
