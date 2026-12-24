@@ -337,59 +337,99 @@
     </div>
   </aside>
 
-  <!-- Online Lobby & Friend PvP modal -->
+  <!-- Online Lobby & Friend PvP modal (spacious tabbed arcade arena) -->
   <div id="lobby-scrim" class="settings-scrim" hidden aria-hidden="true"></div>
   <section id="lobby-panel" class="lobby-panel" hidden aria-label="Online lobby and friend PvP">
-    <div class="settings-head">
-      <h2>Online Arena</h2>
-      <button id="btn-lobby-close" type="button" aria-label="Close online lobby">Close</button>
+    <div class="arena-spectrum" aria-hidden="true">
+      <span class="seg-x"></span>
+      <span class="seg-blue"></span>
+      <span class="seg-o"></span>
+      <span class="seg-orange"></span>
+      <span class="seg-pink"></span>
     </div>
 
-    <div class="lobby-name-row">
-      <label class="field" style="width:100%">
-        Nickname
-        <input id="online-name" class="lobby-input" type="text" maxlength="18" placeholder="Your Builder name" />
+    <div class="arena-head">
+      <div class="arena-title-group">
+        <h2>ONLINE ARENA</h2>
+        <span class="live-pill">
+          <i class="live-pulse-dot" aria-hidden="true"></i>
+          <span><strong id="online-count">0</strong> online</span>
+        </span>
+      </div>
+      <button id="btn-lobby-close" class="arena-close" type="button" aria-label="Close online lobby">×</button>
+    </div>
+
+    <div class="arena-profile">
+      <span id="arena-avatar" class="arena-avatar" aria-hidden="true">B</span>
+      <label class="arena-name-field">
+        <span class="sr-only">Nickname</span>
+        <input id="online-name" class="arena-name-input" type="text" maxlength="18" placeholder="Your Builder name" />
       </label>
+      <div class="arena-tabs" role="tablist" aria-label="Arena sections">
+        <button class="arena-tab active" data-tab="play" role="tab" aria-selected="true" type="button">Play</button>
+        <button class="arena-tab" data-tab="players" role="tab" aria-selected="false" type="button">Players</button>
+        <button class="arena-tab" data-tab="ranks" role="tab" aria-selected="false" type="button">Rankings</button>
+      </div>
     </div>
 
     <div id="lobby-status" class="lobby-status" role="status" aria-live="polite">
       Connect to see online players.
     </div>
 
-    <div class="lobby-actions">
-      <button id="btn-find-match" class="btn-primary" type="button">Find Random Match</button>
-      <button id="btn-cancel-queue" type="button" hidden>Cancel Search</button>
-      <button id="btn-queue-cpu" type="button" hidden>Play CPU Instead</button>
+    <!-- Tab 1: Play (side-by-side Arcade Mode Cards) -->
+    <div class="arena-pane active" data-pane="play" role="tabpanel">
+      <div class="arena-cards">
+        <!-- Card 1: Quick Match -->
+        <article id="card-quick" class="arena-card card-quick">
+          <div class="radar-wrap" aria-hidden="true">
+            <span class="radar-ring r1"></span>
+            <span class="radar-ring r2"></span>
+            <svg class="arena-card-icon" viewBox="0 0 24 24"><path d="M13 2L3 14h7l-1 8 10-12h-7l1-8z"/></svg>
+          </div>
+          <h3>Quick Match</h3>
+          <p class="card-desc">Random 1v1 pairing against an online challenger. ELO ranked.</p>
+          <div class="card-actions">
+            <button id="btn-find-match" class="btn-primary card-btn" type="button">Find Match</button>
+            <button id="btn-cancel-queue" class="card-btn" type="button" hidden>Cancel Search</button>
+            <button id="btn-queue-cpu" class="card-btn" type="button" hidden>Play CPU Instead</button>
+          </div>
+        </article>
+
+        <!-- Card 2: Friend PvP -->
+        <article class="arena-card card-friend">
+          <div class="radar-wrap friend-icon" aria-hidden="true">
+            <svg class="arena-card-icon" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          </div>
+          <h3>Friend PvP</h3>
+          <p class="card-desc">Create a private room code or join a friend from any phone.</p>
+          <div class="card-actions">
+            <button id="btn-create-room" class="btn-friend-create card-btn" type="button">Create Room</button>
+            <div class="join-group">
+              <input id="join-room-input" class="lobby-input code-input" type="text" maxlength="6" placeholder="CODE" aria-label="Friend room code" />
+              <button id="btn-join-room" type="button">Join</button>
+            </div>
+          </div>
+          <div id="room-share-box" class="room-share-box" hidden>
+            <span class="room-code-badge" id="room-code-display">-----</span>
+            <button id="btn-copy-room" type="button">Copy Link</button>
+            <button id="btn-share-room" type="button">Share</button>
+          </div>
+        </article>
+      </div>
     </div>
 
-    <div class="lobby-section">
-      <h3>Players Online (<span id="online-count">0</span>)</h3>
+    <!-- Tab 2: Live Players -->
+    <div class="arena-pane" data-pane="players" role="tabpanel" hidden>
       <ul id="online-list" class="online-list">
         <li class="online-empty">Not connected yet.</li>
       </ul>
     </div>
 
-    <div class="lobby-section">
-      <h3>Top 10 Leaderboard</h3>
-      <ul id="leaderboard-list" class="online-list">
+    <!-- Tab 3: Top 10 Leaderboard -->
+    <div class="arena-pane" data-pane="ranks" role="tabpanel" hidden>
+      <ul id="leaderboard-list" class="online-list lb-list">
         <li class="online-empty">Loading rankings…</li>
       </ul>
-    </div>
-
-    <div class="lobby-section">
-      <h3>Play With a Friend</h3>
-      <div class="lobby-friend-row">
-        <button id="btn-create-room" type="button">Create Room</button>
-        <div class="join-group">
-          <input id="join-room-input" class="lobby-input code-input" type="text" maxlength="6" placeholder="CODE" aria-label="Friend room code" />
-          <button id="btn-join-room" type="button">Join</button>
-        </div>
-      </div>
-      <div id="room-share-box" class="room-share-box" hidden>
-        <span class="room-code-badge" id="room-code-display">-----</span>
-        <button id="btn-copy-room" type="button">Copy Link</button>
-        <button id="btn-share-room" type="button">Share</button>
-      </div>
     </div>
 
     <details class="lobby-server-details">

@@ -25,6 +25,32 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
   const btnCancelQueue = document.getElementById('btn-cancel-queue');
   const btnShare = document.getElementById('btn-share-room');
   const btnCpuFallback = document.getElementById('btn-queue-cpu');
+  const avatarEl = document.getElementById('arena-avatar');
+  const quickCard = document.getElementById('card-quick');
+  const tabs = Array.from(panel.querySelectorAll('.arena-tab'));
+  const panes = Array.from(panel.querySelectorAll('.arena-pane'));
+
+  const syncAvatar = () => {
+    if (!avatarEl) return;
+    const ch = (nameInput.value || 'B').trim().charAt(0).toUpperCase() || 'B';
+    avatarEl.textContent = ch;
+  };
+
+  const setTab = (id) => {
+    tabs.forEach((t) => {
+      const on = t.dataset.tab === id;
+      t.classList.toggle('active', on);
+      t.setAttribute('aria-selected', String(on));
+    });
+    panes.forEach((p) => {
+      const on = p.dataset.pane === id;
+      p.hidden = !on;
+      p.classList.toggle('active', on);
+    });
+  };
+
+  tabs.forEach((t) => t.addEventListener('click', () => setTab(t.dataset.tab)));
+  nameInput.addEventListener('input', syncAvatar);
 
   let activeRoomLink = '';
   let queued = false;
@@ -38,6 +64,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
     nameInput.value = `Builder-${Math.floor(100 + Math.random() * 900)}`;
   }
   if (serverInput) serverInput.value = getWsUrl();
+  syncAvatar();
   if (btnShare && typeof navigator.share !== 'function') btnShare.hidden = true;
 
   function playerName() {
@@ -126,6 +153,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
       },
       onMatchFound: (msg) => {
         queued = false;
+        quickCard?.classList.remove('searching');
         btnQueue.hidden = false;
         btnCancelQueue.hidden = true;
         btnCpuFallback.hidden = true;
@@ -145,6 +173,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
       onError: (err) => setStatus(err, 'warn'),
       onClose: () => {
         queued = false;
+        quickCard?.classList.remove('searching');
         btnQueue.hidden = false;
         btnCancelQueue.hidden = true;
       },
@@ -173,6 +202,8 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
 
   function open(prefillCode = '') {
     clearTimeout(timer);
+    setTab('play');
+    syncAvatar();
     if (prefillCode) joinInput.value = prefillCode.toUpperCase();
     scrim.hidden = false;
     panel.hidden = false;
@@ -188,6 +219,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
     if (queued) {
       net.cancelQueue();
       queued = false;
+      quickCard?.classList.remove('searching');
       btnQueue.hidden = false;
       btnCancelQueue.hidden = true;
     }
@@ -214,6 +246,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
       return;
     }
     queued = true;
+    quickCard?.classList.add('searching');
     btnQueue.hidden = true;
     btnCancelQueue.hidden = false;
     btnCpuFallback.hidden = true;
@@ -223,6 +256,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
 
   btnCancelQueue.addEventListener('click', () => {
     queued = false;
+    quickCard?.classList.remove('searching');
     btnQueue.hidden = false;
     btnCancelQueue.hidden = true;
     btnCpuFallback.hidden = true;
