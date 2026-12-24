@@ -1520,27 +1520,81 @@ body[data-turn="O"] .top-bar {
   gap: 8px;
 }
 
-.join-group {
+.card-divider {
+  width: 100%;
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0;
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.card-divider::before,
+.card-divider::after {
+  content: '';
   flex: 1;
-  min-width: 180px;
+  height: 1px;
+  background: var(--line);
+}
+
+.join-group {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  width: 100%;
+  gap: 0;
 }
 
 .code-input {
+  min-width: 0;
+  width: 100%;
+  min-height: 46px;
+  padding: 0 12px;
   text-transform: uppercase;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.18em;
   text-align: center;
+  font-family: var(--font-display);
   font-weight: 700;
+  font-size: 0.96rem;
+  border: 1.5px solid var(--line);
+  border-right: 0;
+}
+
+.code-input:focus {
+  outline: none;
+  border-color: var(--o);
+}
+
+.btn-join-room {
+  min-height: 46px;
+  min-width: 88px;
+  padding: 0 20px;
+  background: color-mix(in srgb, var(--o) 16%, var(--bg));
+  border: 1.5px solid var(--o);
+  color: var(--o);
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 0.92rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.btn-join-room:hover:not(:disabled) {
+  background: var(--o);
+  color: var(--bg);
 }
 
 .room-share-box {
+  width: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
-  padding: 8px 10px;
-  border: 1px solid var(--o);
+  padding: 10px 12px;
+  border: 1.5px solid var(--o);
   background: var(--bg);
 }
 
