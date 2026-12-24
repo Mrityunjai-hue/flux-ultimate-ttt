@@ -10,6 +10,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 import { createLobbyState, createRoomState, generateRoomCode } from './matchmaker.js';
+import { computeMatchRatings, makeDefaultEntry } from './leaderboard.js';
 
 const CORS = {
   'Access-Control-Allow-Origin': '*',
@@ -23,6 +24,11 @@ export default {
 
     if (url.pathname === '/health') {
       return Response.json({ ok: true, service: 'flux-multiplayer' }, { headers: CORS });
+    }
+
+    if (url.pathname === '/leaderboard') {
+      const id = env.LOBBY.idFromName('global');
+      return env.LOBBY.get(id).fetch(request);
     }
 
     if (url.pathname === '/ws/lobby') {
@@ -45,6 +51,7 @@ export class LobbyDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
     this.lobby = createLobbyState();
+    this._initDb();
     // Rebuild lobby presence from live hibernated sockets if woken up
     for (const ws of this.ctx.getWebSockets()) {
       const meta = ws.deserializeAttachment();
@@ -55,7 +62,89 @@ export class LobbyDO extends DurableObject {
     }
   }
 
+  _initDb() {
+    try {
+      this.ctx.storage.sql.exec(`
+        CREATE TABLE IF NOT EXISTS leaderboard (
+          name TEXT PRIMARY KEY,
+          rating INTEGER NOT NULL,
+          wins INTEGER NOT NULL,
+          losses INTEGER NOT NULL,
+          streak INTEGER NOT NULL,
+          best_streak INTEGER NOT NULL,
+          updated_at INTEGER NOT NULL
+        )
+      `);
+    } catch {
+      // ignore if SQL unavailable in a local mock
+    }
+  }
+
+  _getEntry(name) {
+    try {
+      const rows = this.ctx.storage.sql
+        .exec('SELECT name, rating, wins, losses, streak, best_streak FROM leaderboard WHERE name = ?', name)
+        .toArray();
+      if (rows.length) {
+        const r = rows[0];
+        return { name: r.name, rating: r.rating, wins: r.wins, losses: r.losses, streak: r.streak, bestStreak: r.best_streak };
+      }
+    } catch { /* fallback below */ }
+    return makeDefaultEntry(name);
+  }
+
+  _saveEntry(entry) {
+    try {
+      this.ctx.storage.sql.exec(
+        `INSERT INTO leaderboard (name, rating, wins, losses, streak, best_streak, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT(name) DO UPDATE SET
+           rating=excluded.rating, wins=excluded.wins, losses=excluded.losses,
+           streak=excluded.streak, best_streak=excluded.best_streak, updated_at=excluded.updated_at`,
+        entry.name, entry.rating, entry.wins, entry.losses, entry.streak, entry.bestStreak, Date.now(),
+      );
+    } catch { /* ignore storage errors */ }
+  }
+
+  _topLeaderboard(limit = 10) {
+    try {
+      return this.ctx.storage.sql
+        .exec('SELECT name, rating, wins, losses, streak, best_streak FROM leaderboard ORDER BY rating DESC, wins DESC, best_streak DESC LIMIT ?', limit)
+        .toArray()
+        .map((r) => ({ name: r.name, rating: r.rating, wins: r.wins, losses: r.losses, streak: r.streak, bestStreak: r.best_streak }));
+    } catch {
+      return [];
+    }
+  }
+
+  _broadcastLeaderboard() {
+    const payload = JSON.stringify({ type: 'leaderboard', top: this._topLeaderboard(10) });
+    for (const ws of this.ctx.getWebSockets()) {
+      try { ws.send(payload); } catch { /* closed */ }
+    }
+  }
+
   async fetch(request) {
+    const url = new URL(request.url);
+    if (url.pathname === '/leaderboard') {
+      return Response.json({ top: this._topLeaderboard(10) }, { headers: CORS });
+    }
+    if (url.pathname === '/report' && request.method === 'POST') {
+      try {
+        const body = await request.json();
+        const winnerName = String(body.winnerName || '').trim().slice(0, 18);
+        const loserName = String(body.loserName || '').trim().slice(0, 18);
+        if (winnerName && loserName && winnerName !== loserName) {
+          const updated = computeMatchRatings(this._getEntry(winnerName), this._getEntry(loserName));
+          this._saveEntry(updated.winner);
+          this._saveEntry(updated.loser);
+          this._broadcastLeaderboard();
+        }
+        return Response.json({ ok: true, top: this._topLeaderboard(10) }, { headers: CORS });
+      } catch {
+        return Response.json({ ok: false }, { status: 400, headers: CORS });
+      }
+    }
     if (request.headers.get('Upgrade') !== 'websocket') {
       return new Response('Expected WebSocket', { status: 426 });
     }
@@ -104,6 +193,7 @@ export class LobbyDO extends DurableObject {
       const u = this.lobby.upsertUser(meta.id, msg.name, msg.mode);
       this._saveStatus(u.id);
       this._send(ws, { type: 'welcome', id: u.id, name: u.name });
+      this._send(ws, { type: 'leaderboard', top: this._topLeaderboard(10) });
       this._broadcastPresence();
       return;
     }
@@ -166,7 +256,25 @@ export class LobbyDO extends DurableObject {
 export class RoomDO extends DurableObject {
   constructor(ctx, env) {
     super(ctx, env);
+    this.env = env;
     this.manager = null;
+    this.reportedMatch = false;
+  }
+
+  async _reportMatchWinner(winnerRole) {
+    if (this.reportedMatch || !this.manager || !winnerRole) return;
+    const w = this.manager.room.players.find((p) => p.role === winnerRole);
+    const l = this.manager.room.players.find((p) => p.role !== winnerRole);
+    if (!w || !l) return;
+    this.reportedMatch = true;
+    try {
+      const lobbyId = this.env.LOBBY.idFromName('global');
+      await this.env.LOBBY.get(lobbyId).fetch(new Request('https://internal/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ winnerName: w.name, loserName: l.name }),
+      }));
+    } catch { /* non-fatal — match result still valid */ }
   }
 
   _ensureRoom(code, mode) {
@@ -261,12 +369,16 @@ export class RoomDO extends DurableObject {
         player: res.player,
         hash: res.hash,
       }, ws);
+      if (mgr.room.game.winner) {
+        await this._reportMatchWinner(mgr.room.game.winner);
+      }
       return;
     }
 
     if (msg.type === 'rematch') {
       const res = mgr.voteRematch(meta.token);
       if (res.ready) {
+        this.reportedMatch = false;
         this._broadcast({ type: 'rematchStart', ...mgr.syncPayload() });
       } else {
         this._broadcast({ type: 'rematchWaiting' }, ws);
@@ -275,8 +387,13 @@ export class RoomDO extends DurableObject {
     }
 
     if (msg.type === 'leave') {
+      const leaver = mgr.room.players.find((p) => p.token === meta.token);
+      const stayer = mgr.room.players.find((p) => p.token !== meta.token);
       mgr.disconnect(meta.token);
       this._broadcast({ type: 'opponentLeft' }, ws);
+      if (mgr.room.started && mgr.room.game.moves > 0 && mgr.room.game.winner === null && leaver && stayer) {
+        await this._reportMatchWinner(stayer.role);
+      }
     }
   }
 

@@ -122,6 +122,9 @@ export function play(type, claimerBoardCount = 1) {
     playTone(196, 0, 0.28, 'sawtooth', 0.18, 130);
     playTone(138.59, 0.16, 0.42, 'sawtooth', 0.16, 68);
     playTone(98, 0.28, 0.48, 'triangle', 0.22, 55);
+  } else if (type === 'tick') {
+    // Subtle blitz fuse countdown tick (last 3 seconds)
+    playTone(880, 0, 0.035, 'square', 0.08, 620);
   }
 }
 

@@ -438,6 +438,36 @@ body[data-overtime="true"] .mini-board[data-owner="null"] {
   animation: callout-flash 780ms var(--ease-spring) forwards;
 }
 
+/* Slim draining Blitz turn fuse bar (pure GPU scaleX, zero layout shift) */
+.fuse-bar {
+  position: absolute;
+  top: -8px;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: color-mix(in srgb, var(--line) 80%, transparent);
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 14;
+}
+
+.fuse-fill {
+  width: 100%;
+  height: 100%;
+  background: var(--o);
+  transform-origin: 0 50%;
+  transform: scaleX(1);
+  will-change: transform;
+}
+
+.fuse-bar.danger .fuse-fill {
+  background: var(--pink);
+}
+
+.fuse-bar.danger {
+  box-shadow: 0 0 12px color-mix(in srgb, var(--pink) 65%, transparent);
+}
+
 /* Macro win line overlay */
 #macro-win-svg {
   position: absolute;

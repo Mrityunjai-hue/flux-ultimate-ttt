@@ -75,7 +75,7 @@ export function createNetClient() {
   let roomConn = null;
   let roomMeta = null;
 
-  function connectLobby({ name, mode, onPresence, onQueueStatus, onMatchFound, onRoomCreated, onError, onOpen, onClose, onPing }) {
+  function connectLobby({ name, mode, onPresence, onLeaderboard, onQueueStatus, onMatchFound, onRoomCreated, onError, onOpen, onClose, onPing }) {
     disconnectLobby();
     lobbyConn = makeSocket('/ws/lobby', {
       onOpen: (send) => {
@@ -87,12 +87,26 @@ export function createNetClient() {
       onClose,
       onMessage: (msg) => {
         if (msg.type === 'presence') onPresence?.(msg);
+        if (msg.type === 'leaderboard') onLeaderboard?.(msg.top || []);
         if (msg.type === 'queueStatus') onQueueStatus?.(msg);
         if (msg.type === 'matchFound') onMatchFound?.(msg);
         if (msg.type === 'roomCreated') onRoomCreated?.(msg);
       },
     });
     return Boolean(lobbyConn);
+  }
+
+  async function fetchLeaderboard() {
+    const base = getWsUrl();
+    if (!base) return [];
+    try {
+      const res = await fetch(`${base}/leaderboard`);
+      if (!res.ok) return [];
+      const data = await res.json();
+      return Array.isArray(data.top) ? data.top : [];
+    } catch {
+      return [];
+    }
   }
 
   function disconnectLobby() {
@@ -200,6 +214,7 @@ export function createNetClient() {
   return {
     connectLobby,
     disconnectLobby,
+    fetchLeaderboard,
     queueRandom,
     cancelQueue,
     requestCreateRoom,

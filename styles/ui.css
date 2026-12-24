@@ -1162,6 +1162,85 @@ body[data-turn="O"] .top-bar {
   padding: 6px 2px;
 }
 
+/* Leaderboard rows inside Online Arena */
+.lb-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+}
+
+.lb-rank {
+  color: var(--orange);
+  font-weight: 700;
+  min-width: 26px;
+}
+
+.lb-row:nth-child(1) .lb-rank { color: var(--o); }
+.lb-row:nth-child(2) .lb-rank { color: var(--x); }
+.lb-row:nth-child(3) .lb-rank { color: var(--blue); }
+
+.lb-name {
+  font-weight: 600;
+  color: var(--text);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.lb-meta {
+  margin-left: auto;
+  font-style: normal;
+  font-size: 0.72rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+/* Win-streak badge & Best-of-3 series pips in HUD */
+.streak-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 2px 7px;
+  background: var(--orange);
+  color: var(--bg);
+  white-space: nowrap;
+}
+
+.series-pips {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 7px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.sp-sep {
+  font-size: 0.62rem;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.sp-group {
+  display: inline-flex;
+  gap: 3px;
+}
+
+.sp-group i {
+  width: 7px;
+  height: 7px;
+  display: inline-block;
+  border: 1px solid var(--line);
+  background: transparent;
+}
+
+.sp-group.x i.won { background: var(--x); border-color: var(--x); }
+.sp-group.o i.won { background: var(--o); border-color: var(--o); }
+
 .presence-dot {
   width: 8px;
   height: 8px;

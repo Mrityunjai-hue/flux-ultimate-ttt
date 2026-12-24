@@ -53,18 +53,106 @@ const settings = {
   volume: 0.4,
   skipAnim: false,
   twoTap: false,
+  seriesMode: 'single', // 'single' | 'bo3'
+  blitzSec: 0, // 0 | 10 | 15
 };
 
 // Restore saved board design & preferences safely
+let localStreak = 0;
+let bestStreak = 0;
+const series = { X: 0, O: 0 };
+
 try {
   const savedTheme = localStorage.getItem('flux-theme');
   const savedStyle = localStorage.getItem('flux-board-style');
   const savedTwoTap = localStorage.getItem('flux-two-tap');
+  const savedSeries = localStorage.getItem('flux-series');
+  const savedBlitz = Number(localStorage.getItem('flux-blitz'));
+  const savedStreak = JSON.parse(localStorage.getItem('flux-streak') || '{}');
   if (['builder', 'blueprint', 'ember', 'mono'].includes(savedTheme)) settings.theme = savedTheme;
   if (['sharp', 'soft', 'glass'].includes(savedStyle)) settings.boardStyle = savedStyle;
   if (savedTwoTap === '1') settings.twoTap = true;
+  if (savedSeries === 'bo3') settings.seriesMode = 'bo3';
+  if (savedBlitz === 10 || savedBlitz === 15) settings.blitzSec = savedBlitz;
+  if (typeof savedStreak.streak === 'number') localStreak = savedStreak.streak;
+  if (typeof savedStreak.best === 'number') bestStreak = savedStreak.best;
 } catch {
   // localStorage unavailable — keep defaults
+}
+
+function saveStreak() {
+  try {
+    localStorage.setItem('flux-streak', JSON.stringify({ streak: localStreak, best: bestStreak }));
+  } catch { /* ignore */ }
+}
+
+// Blitz turn fuse timer state
+const fuseBar = document.getElementById('fuse-bar');
+const fuseFill = document.getElementById('fuse-fill');
+let fuseRaf = 0;
+let fuseDeadline = 0;
+let fuseLastWholeSec = -1;
+
+function stopFuse() {
+  if (fuseRaf) {
+    cancelAnimationFrame(fuseRaf);
+    fuseRaf = 0;
+  }
+  if (fuseBar) {
+    fuseBar.hidden = true;
+    fuseBar.classList.remove('danger');
+  }
+}
+
+function canRunFuse() {
+  if (!settings.blitzSec || gameScreen.hidden || state.winner !== null) return false;
+  if (isReplayActive() || isCpuTurn() || isOnlineWaiting()) return false;
+  if (!settingsPanel.hidden) return false;
+  const vs = document.getElementById('vs-overlay');
+  const res = document.getElementById('result-overlay');
+  if ((vs && !vs.hidden) || (res && !res.hidden)) return false;
+  const lob = document.getElementById('lobby-panel');
+  if (lob && !lob.hidden) return false;
+  return true;
+}
+
+function startTurnFuse() {
+  stopFuse();
+  if (!canRunFuse() || !fuseBar || !fuseFill) return;
+  const totalMs = settings.blitzSec * 1000;
+  fuseDeadline = performance.now() + totalMs;
+  fuseLastWholeSec = settings.blitzSec;
+  fuseBar.hidden = false;
+  fuseFill.style.transform = 'scaleX(1)';
+
+  const tick = (now) => {
+    if (!canRunFuse()) {
+      stopFuse();
+      return;
+    }
+    const rem = Math.max(0, fuseDeadline - now);
+    const frac = rem / totalMs;
+    fuseFill.style.transform = `scaleX(${frac.toFixed(4)})`;
+    const wholeSec = Math.ceil(rem / 1000);
+    if (rem <= 3000) {
+      fuseBar.classList.add('danger');
+      if (wholeSec < fuseLastWholeSec && wholeSec > 0) {
+        sound.play('tick');
+      }
+    }
+    fuseLastWholeSec = wholeSec;
+    if (rem <= 0) {
+      stopFuse();
+      const auto = randomLegalMove();
+      if (auto) {
+        showNotice("Time's up — auto move!", 1800);
+        submitMove(auto.board, auto.cell, false, false);
+      }
+      return;
+    }
+    fuseRaf = requestAnimationFrame(tick);
+  };
+  fuseRaf = requestAnimationFrame(tick);
 }
 
 // Online multiplayer state (null when playing Local / CPU)
@@ -85,6 +173,7 @@ function clearOnlineTimers() {
 
 function handleOpponentForfeit(wasActiveMatch) {
   if (!onlineSession || onlineSession.opponentLeft) return;
+  stopFuse();
   clearOnlineTimers();
   onlineSession.opponentLeft = true;
   onlineSession.awaitingAck = false;
@@ -325,7 +414,10 @@ function startOnlineMatch(opts) {
       mode: state.mode,
       skipAnim: settings.skipAnim,
       onBurst: (x, y, color, cnt) => animator.burstAt(x, y, color, cnt),
-      onDone: () => animator.playBoardWaveIn(settings.skipAnim),
+      onDone: () => {
+        animator.playBoardWaveIn(settings.skipAnim);
+        startTurnFuse();
+      },
     });
   };
 
@@ -646,6 +738,23 @@ function syncUI() {
   if (!gameScreen.hidden) {
     requestAnimationFrame(() => animator.updateActiveFrame(state.forced, state.winner !== null));
   }
+  // Update win-streak badge & Best-of-3 series pips
+  const streakEl = document.getElementById('streak-badge');
+  if (streakEl) {
+    streakEl.hidden = localStreak < 1;
+    streakEl.textContent = `${localStreak}W`;
+    streakEl.title = `Win streak: ${localStreak} (best: ${bestStreak})`;
+  }
+  const spEl = document.getElementById('series-pips');
+  if (spEl) {
+    const showBo3 = settings.seriesMode === 'bo3' && !onlineSession;
+    spEl.hidden = !showBo3;
+    if (showBo3) {
+      document.querySelectorAll('#sp-x i').forEach((dot, i) => dot.classList.toggle('won', i < series.X));
+      document.querySelectorAll('#sp-o i').forEach((dot, i) => dot.classList.toggle('won', i < series.O));
+    }
+  }
+
   winPanel.hidden = state.winner === null && !onlineSession?.opponentLeft;
   if (onlineSession?.opponentLeft && state.winner === null) {
     winTitle.textContent = state.moves > 0 ? 'Forfeit Victory!' : 'Opponent Left';
@@ -708,8 +817,15 @@ function syncSettingsControls() {
   document.getElementById('set-skip-anim').checked = settings.skipAnim;
   const twoTapEl = document.getElementById('set-two-tap');
   if (twoTapEl) twoTapEl.checked = settings.twoTap;
+  const seriesEl = document.getElementById('set-series');
+  const blitzEl = document.getElementById('set-blitz');
+  if (seriesEl) seriesEl.value = settings.seriesMode;
+  if (blitzEl) blitzEl.value = String(settings.blitzSec);
+  syncCustomSelects();
   try {
     localStorage.setItem('flux-two-tap', settings.twoTap ? '1' : '0');
+    localStorage.setItem('flux-series', settings.seriesMode);
+    localStorage.setItem('flux-blitz', String(settings.blitzSec));
   } catch {
     // ignore storage errors
   }
@@ -774,6 +890,7 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
 
   // Schedule cinematic Victory / brutal Defeat screen after win-line & ripple beat
   if (justEnded) {
+    stopFuse();
     const endState = state;
     const endOnline = onlineSession;
     const outcome = endState.winner === null
@@ -783,6 +900,31 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
         : isCpuMode()
           ? (endState.winner === 'X' ? 'win' : 'lose')
           : 'pvp';
+
+    // Update persistent win streak (for solo vs CPU & Online matches)
+    if (outcome === 'win') {
+      localStreak += 1;
+      bestStreak = Math.max(bestStreak, localStreak);
+      saveStreak();
+    } else if (outcome === 'lose') {
+      localStreak = 0;
+      saveStreak();
+    }
+
+    // Best-of-3 series score tracking (local/CPU)
+    let bo3Done = false;
+    let rematchLbl = null;
+    if (settings.seriesMode === 'bo3' && !endOnline && endState.winner) {
+      series[endState.winner] += 1;
+      if (series[endState.winner] >= 2) {
+        bo3Done = true;
+        rematchLbl = 'New Series';
+      } else {
+        rematchLbl = `Next Round (${series.X}–${series.O})`;
+      }
+      syncUI();
+    }
+
     const oppLabel = endOnline
       ? endOnline.opponentName
       : (PERSONALITIES[settings.personality]?.name || 'CPU');
@@ -797,15 +939,28 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
         moves: endState.moves,
         countX: endState.boards.filter((b) => b.owner === 'X').length,
         countO: endState.boards.filter((b) => b.owner === 'O').length,
-        sessionText: endOnline ? `vs ${endOnline.opponentName}` : sessionScoreEl.textContent,
+        sessionText: bo3Done
+          ? `BO3 ${series.X}–${series.O}`
+          : localStreak >= 2 && outcome === 'win'
+            ? `${localStreak}W Streak`
+            : endOnline ? `vs ${endOnline.opponentName}` : sessionScoreEl.textContent,
         opponentLabel: oppLabel,
+        rematchLabel: rematchLbl,
         skipAnim: settings.skipAnim,
         onBurst: (x, y, c, cnt) => animator.burstAt(x, y, c, cnt),
-        onRematch: () => startNewMatch(false),
+        onRematch: () => {
+          if (bo3Done) {
+            series.X = 0;
+            series.O = 0;
+          }
+          startNewMatch(false);
+        },
         onReplay: () => enterReplay(),
         onViewBoard: () => {},
       });
     }, delay);
+  } else {
+    startTurnFuse();
   }
   // Subtle mobile haptics synced to engine event types
   if (result.events.some((e) => e.type === 'macroWin' || (e.type === 'stall' && e.winner))) {
@@ -851,6 +1006,7 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
 
 function enterReplay() {
   if (state.moveLog.length === 0) return;
+  stopFuse();
   cancelPendingAi();
   liveStateBackup = state;
   liveWinLineBackup = winLine;
@@ -889,10 +1045,15 @@ function exitReplay() {
 
 function startNewMatch(showClash = false) {
   sound.init();
+  stopFuse();
   clearTimeout(resultTimer);
   clearOnlineTimers();
   hideResultScreen();
   stopReplay();
+  if (showClash) {
+    series.X = 0;
+    series.O = 0;
+  }
   replayBar.hidden = true;
   liveStateBackup = null;
   liveWinLineBackup = null;
@@ -945,11 +1106,13 @@ function startNewMatch(showClash = false) {
         onDone: () => {
           animator.playBoardWaveIn(settings.skipAnim);
           speak('start');
+          startTurnFuse();
         },
       });
     } else {
       animator.playBoardWaveIn(settings.skipAnim);
       speak('start');
+      startTurnFuse();
     }
   };
   if (!titleScreen.hidden) {
@@ -980,6 +1143,7 @@ function handleUndo() {
   animator.clearPreviewArc();
   animator.resetMosaicColors();
   syncUI();
+  startTurnFuse();
 }
 
 // ── Events ────────────────────────────────────────────────────────────────────
@@ -1167,6 +1331,7 @@ document.getElementById('btn-rematch').addEventListener('click', () => startNewM
 document.getElementById('btn-win-rematch').addEventListener('click', () => startNewMatch(false));
 document.getElementById('btn-undo').addEventListener('click', handleUndo);
 document.getElementById('btn-title').addEventListener('click', () => {
+  stopFuse();
   clearTimeout(resultTimer);
   clearOnlineTimers();
   hideResultScreen();
@@ -1195,6 +1360,7 @@ document.getElementById('btn-help').addEventListener('click', () => {
 });
 let drawerTimer = null;
 function openSettings() {
+  stopFuse();
   clearTimeout(drawerTimer);
   dismissActiveTooltip();
   closeCustomSelects();
@@ -1217,6 +1383,7 @@ function closeSettings() {
   drawerTimer = setTimeout(() => {
     settingsScrim.hidden = true;
     settingsPanel.hidden = true;
+    startTurnFuse();
   }, 240);
 }
 
@@ -1269,6 +1436,18 @@ document.getElementById('set-two-tap').addEventListener('change', (e) => {
   settings.twoTap = e.target.checked;
   armedTapCell = null;
   syncSettingsControls();
+});
+document.getElementById('set-series').addEventListener('change', (e) => {
+  settings.seriesMode = e.target.value;
+  series.X = 0;
+  series.O = 0;
+  syncSettingsControls();
+  syncUI();
+});
+document.getElementById('set-blitz').addEventListener('change', (e) => {
+  settings.blitzSec = Number(e.target.value) || 0;
+  syncSettingsControls();
+  if (settings.blitzSec === 0) stopFuse();
 });
 
 // Replay controls

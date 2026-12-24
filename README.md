@@ -7,7 +7,7 @@
 ![AWS SBG HBTU](https://img.shields.io/badge/AWS%20SBG-HBTU%20KANPUR-6ce04b?style=flat-square&labelColor=0b0b10)
 ![Zero Dependencies](https://img.shields.io/badge/STACK-PURE%20HTML%20%2F%20CSS%20%2F%20ES%20MODULES-1a7cff?style=flat-square&labelColor=0b0b10)
 ![Cloudflare Durable Objects](https://img.shields.io/badge/ONLINE-CLOUDFLARE%20WORKERS-ff7a1a?style=flat-square&labelColor=0b0b10)
-![Tests Passing](https://img.shields.io/badge/TESTS-47%20%2F%2047%20PASS-6ce04b?style=flat-square&labelColor=0b0b10)
+![Tests Passing](https://img.shields.io/badge/TESTS-51%20%2F%2051%20PASS-6ce04b?style=flat-square&labelColor=0b0b10)
 
 <br />
 
@@ -60,6 +60,8 @@ Fonts: **Space Grotesk** (display & headings) · **IBM Plex Mono** (labels, HUD,
 - **Web Worker Alpha-Beta AI (`/src/ai`)** — `Easy`, `Medium`, `Hard` (iterative deepening, 600ms time-box), plus `Hint`, 2s fallback safety timer, and 3 playful personalities (**ROBO-X**, **RIVAL**, **MONK**).
 - **Signature Visuals & Motion** — `transform`/`opacity`-only 60fps animations, pooled 300-particle canvas, energy-transfer vanish particles, curved Bezier send arcs & lingering `1.25s` opponent-move trails, gliding `#active-frame`, claim laser + collapse, `VANISH CLAIM!` callout, playable title-screen demo, and `prefers-reduced-motion` + `Skip animations` support.
 - **Customizable Board Designs** — 4 themes (**Builder Neon**, **Midnight Blueprint**, **Solar Ember**, **High-Contrast Mono**) × 3 tile styles (**Sharp**, **Rounded**, **Glass**), persisted safely in `localStorage`.
+- **Live ELO, Win Streaks & Top-10 Leaderboard** — Persistent **SQLite Durable Objects** rankings reported authoritatively by `RoomDO` (`GET /leaderboard` + live Lobby push), plus local win-streak badge (`3W`) in the HUD.
+- **Best-of-3 (BO3) Series & Blitz Turn Fuse** — Optional `Single` / `Best of 3` series tracker with live pips (`● ○`) and optional `10s` / `15s` draining turn fuse (turns pink + ticks in the last 3s, auto-plays a safe legal move at `0`).
 - **Web Audio, Replay & Accessibility** — Synthesized sound effects (zero audio files), guarded mobile haptics, 4× move-log replay with scrubber, unlimited undo vs CPU (1 ply local 2-player), portal-fixed custom dropdowns (never clipped), optional **Two-Tap Confirm (touch)**, guided tips (`?`), and portrait/landscape mobile layouts.
 
 ---

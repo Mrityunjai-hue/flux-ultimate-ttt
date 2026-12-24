@@ -16,6 +16,7 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
   const statusEl = document.getElementById('lobby-status');
   const countEl = document.getElementById('online-count');
   const listEl = document.getElementById('online-list');
+  const lbEl = document.getElementById('leaderboard-list');
   const roomBox = document.getElementById('room-share-box');
   const roomCodeEl = document.getElementById('room-code-display');
   const joinInput = document.getElementById('join-room-input');
@@ -75,6 +76,34 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
     }
   }
 
+  function renderLeaderboard(top) {
+    if (!lbEl) return;
+    lbEl.innerHTML = '';
+    if (!top || top.length === 0) {
+      const li = document.createElement('li');
+      li.className = 'online-empty';
+      li.textContent = 'No ranked matches yet — play one to claim #1!';
+      lbEl.append(li);
+      return;
+    }
+    top.forEach((row, idx) => {
+      const li = document.createElement('li');
+      li.className = 'lb-row';
+      const rank = document.createElement('span');
+      rank.className = 'lb-rank';
+      rank.textContent = `#${idx + 1}`;
+      const nm = document.createElement('span');
+      nm.className = 'lb-name';
+      nm.textContent = row.name;
+      const meta = document.createElement('em');
+      meta.className = 'lb-meta';
+      const streakTxt = row.streak >= 2 ? ` · ${row.streak}W` : '';
+      meta.textContent = `${row.rating} · ${row.wins}-${row.losses}${streakTxt}`;
+      li.append(rank, nm, meta);
+      lbEl.append(li);
+    });
+  }
+
   function connect() {
     if (!getWsUrl()) {
       countEl.textContent = '0';
@@ -82,11 +111,13 @@ export function createLobbyUI({ net, getMode, onPlayCpuFallback, onStartOnlineRo
       return;
     }
     setStatus('Connecting to online lobby…');
+    net.fetchLeaderboard().then(renderLeaderboard);
     net.connectLobby({
       name: playerName(),
       mode: getMode(),
       onOpen: () => setStatus('Connected. Find a random match or play a friend!'),
       onPresence: renderPresence,
+      onLeaderboard: renderLeaderboard,
       onQueueStatus: (msg) => {
         if (msg.notEnoughPlayers) {
           setStatus('Not enough players online — waiting for a challenger…', 'warn');
