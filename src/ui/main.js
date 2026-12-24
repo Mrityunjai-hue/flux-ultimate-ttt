@@ -16,6 +16,7 @@ import { pickLine, PERSONALITIES } from '../ai/personalities.js';
 import * as sound from '../audio/sound.js';
 import { showTooltipOnce, replayAllTooltips, dismissActiveTooltip } from './tooltips.js';
 import { showVsScreen } from './vs-screen.js';
+import { showResultScreen, hideResultScreen } from './result-screen.js';
 import { createNetClient } from '../net/client.js';
 import { createLobbyUI } from './lobby.js';
 import {
@@ -336,6 +337,7 @@ function startOnlineMatch(opts) {
     },
     onRematchStart: (msg) => {
       if (!onlineSession) return;
+      hideResultScreen();
       const me = msg.players?.find((p) => p.name === onlineSession.name);
       onlineSession.role = me ? me.role : (onlineSession.role === 'X' ? 'O' : 'X');
       onlineSession.seq = 0;
@@ -654,6 +656,7 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
 
   const macroEvt = result.events.find((e) => e.type === 'macroWin');
   if (macroEvt) winLine = macroEvt.winLine;
+  const justEnded = state.winner !== null || result.events.some((e) => e.type === 'stall');
   if (state.winner !== null) {
     sessionScore[state.winner] += 1;
   }
@@ -664,6 +667,41 @@ function submitMove(board, cell, fromCpu = false, fromRemote = false) {
   syncUI();
   animator.play(result.events, settings.skipAnim, { isOpponentMove: fromCpu || fromRemote });
   sound.playEvents(result.events, state);
+
+  // Schedule cinematic Victory / brutal Defeat screen after win-line & ripple beat
+  if (justEnded) {
+    const endState = state;
+    const endOnline = onlineSession;
+    const outcome = endState.winner === null
+      ? 'draw'
+      : endOnline
+        ? (endState.winner === endOnline.role ? 'win' : 'lose')
+        : isCpuMode()
+          ? (endState.winner === 'X' ? 'win' : 'lose')
+          : 'pvp';
+    const oppLabel = endOnline
+      ? endOnline.opponentName
+      : (PERSONALITIES[settings.personality]?.name || 'CPU');
+    const delay = settings.skipAnim ? 120 : 680;
+    setTimeout(() => {
+      if (state !== endState) return;
+      showResultScreen({
+        outcome,
+        winner: endState.winner,
+        mode: endState.mode,
+        moves: endState.moves,
+        countX: endState.boards.filter((b) => b.owner === 'X').length,
+        countO: endState.boards.filter((b) => b.owner === 'O').length,
+        sessionText: endOnline ? `vs ${endOnline.opponentName}` : sessionScoreEl.textContent,
+        opponentLabel: oppLabel,
+        skipAnim: settings.skipAnim,
+        onBurst: (x, y, c, cnt) => animator.burstAt(x, y, c, cnt),
+        onRematch: () => startNewMatch(false),
+        onReplay: () => enterReplay(),
+        onViewBoard: () => {},
+      });
+    }, delay);
+  }
   // Subtle mobile haptics synced to engine event types
   if (result.events.some((e) => e.type === 'macroWin' || (e.type === 'stall' && e.winner))) {
     buzz([35, 30, 35, 30, 60]);
@@ -743,6 +781,7 @@ function exitReplay() {
 
 function startNewMatch(showClash = false) {
   sound.init();
+  hideResultScreen();
   stopReplay();
   replayBar.hidden = true;
   liveStateBackup = null;
@@ -803,6 +842,7 @@ function startNewMatch(showClash = false) {
 
 function handleUndo() {
   if (isReplayActive() || state.history.length === 0) return;
+  hideResultScreen();
   cancelPendingAi();
   const plies = settings.opponent === 'local' ? 1 : state.current === 'O' ? 1 : 2;
   state = undo(state, plies);
@@ -996,6 +1036,7 @@ document.getElementById('btn-rematch').addEventListener('click', () => startNewM
 document.getElementById('btn-win-rematch').addEventListener('click', () => startNewMatch(false));
 document.getElementById('btn-undo').addEventListener('click', handleUndo);
 document.getElementById('btn-title').addEventListener('click', () => {
+  hideResultScreen();
   cancelPendingAi();
   exitReplay();
   if (onlineSession) {

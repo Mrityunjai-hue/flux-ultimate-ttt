@@ -401,6 +401,34 @@
     </div>
   </div>
 
+  <!-- Unique Victory / brutal Defeat match-result overlay -->
+  <div id="result-overlay" class="result-overlay" hidden role="dialog" aria-label="Match result">
+    <div class="res-slices" aria-hidden="true">
+      <i></i><i></i><i></i>
+    </div>
+    <div class="res-card">
+      <div class="res-icon-wrap" aria-hidden="true">
+        <svg id="res-icon-win" class="res-icon" viewBox="0 0 64 64" hidden>
+          <polygon points="8,48 14,20 26,32 32,12 38,32 50,20 56,48" />
+          <rect x="8" y="51" width="48" height="6" />
+        </svg>
+        <svg id="res-icon-lose" class="res-icon" viewBox="0 0 64 64" hidden>
+          <path d="M12 12 L52 52 M52 12 L12 52" stroke-width="8" stroke-linecap="square" />
+          <path d="M32 6 L27 26 L37 32 L24 58" stroke-width="4" fill="none" stroke-linejoin="miter" />
+        </svg>
+      </div>
+      <span id="res-badge" class="res-badge">CLASSIC</span>
+      <h2 id="res-title" class="res-title">VICTORY</h2>
+      <p id="res-sub" class="res-sub"></p>
+      <div id="res-stats" class="res-stats"></div>
+      <div class="res-actions">
+        <button id="btn-res-rematch" class="btn-primary" type="button">Rematch</button>
+        <button id="btn-res-replay" type="button">Replay</button>
+        <button id="btn-res-view" type="button">View Board</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Guided tooltip container -->
   <div id="tooltip-root" aria-live="polite"></div>
 

@@ -1349,6 +1349,242 @@ body[data-turn="O"] .top-bar {
   animation: none !important;
 }
 
+/* ── Unique Victory & brutal Defeat match-result overlay ───────────────────── */
+.result-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 880;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  overflow: hidden;
+  backdrop-filter: blur(10px);
+  opacity: 0;
+  transition: opacity 220ms var(--ease-glide);
+}
+
+.result-overlay.res-win {
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--o) 34%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 82%, transparent) 68%
+  );
+}
+
+.result-overlay.res-win[data-winner="X"] {
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--x) 36%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 82%, transparent) 68%
+  );
+}
+
+.result-overlay.res-lose {
+  background: radial-gradient(
+    circle at 50% 45%,
+    color-mix(in srgb, var(--crimson) 64%, transparent) 0%,
+    color-mix(in srgb, var(--bg) 90%, transparent) 72%
+  );
+}
+
+.result-overlay.res-draw {
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+}
+
+.result-overlay.res-active {
+  opacity: 1;
+}
+
+.result-overlay.res-exit {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* Brutal diagonal fracture slices on Defeat */
+.res-slices {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: none;
+}
+
+.result-overlay.res-lose .res-slices {
+  display: block;
+}
+
+.res-slices i {
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 16%;
+  background: var(--pink);
+  opacity: 0;
+}
+
+.res-slices i:nth-child(1) { top: 18%; }
+.res-slices i:nth-child(2) { top: 44%; background: var(--text); height: 6%; }
+.res-slices i:nth-child(3) { top: 68%; background: var(--crimson); }
+
+.result-overlay.res-lose.res-active:not(.res-reduced) .res-slices i:nth-child(1) {
+  animation: res-slice-sweep 520ms var(--ease-glide) 40ms both;
+}
+.result-overlay.res-lose.res-active:not(.res-reduced) .res-slices i:nth-child(2) {
+  animation: res-slice-sweep 420ms var(--ease-glide) 130ms both;
+}
+.result-overlay.res-lose.res-active:not(.res-reduced) .res-slices i:nth-child(3) {
+  animation: res-slice-sweep 580ms var(--ease-glide) 90ms both;
+}
+
+.res-card {
+  position: relative;
+  z-index: 2;
+  width: min(100%, 480px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 28px 22px 24px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  border: 2px solid var(--text);
+  box-shadow: 8px 8px 0 var(--o);
+}
+
+.result-overlay.res-win[data-winner="X"] .res-card {
+  border-color: var(--x);
+  box-shadow: 8px 8px 0 var(--x);
+}
+
+.result-overlay.res-win[data-winner="O"] .res-card {
+  border-color: var(--o);
+  box-shadow: 8px 8px 0 var(--o);
+}
+
+.result-overlay.res-lose .res-card {
+  border-color: var(--pink);
+  box-shadow: 8px 8px 0 var(--crimson);
+}
+
+.result-overlay.res-active.res-win:not(.res-reduced) .res-card {
+  animation: res-slam-win 460ms var(--ease-spring) both;
+}
+
+.result-overlay.res-active.res-lose:not(.res-reduced) .res-card {
+  animation: res-slam-lose 520ms var(--ease-glide) both;
+}
+
+.res-icon-wrap {
+  width: 58px;
+  height: 58px;
+  display: grid;
+  place-items: center;
+}
+
+.res-icon {
+  width: 54px;
+  height: 54px;
+}
+
+#res-icon-win {
+  fill: var(--o);
+  animation: crown-float 2.2s ease-in-out infinite;
+}
+
+.result-overlay[data-winner="X"] #res-icon-win {
+  fill: var(--x);
+}
+
+#res-icon-lose {
+  stroke: var(--pink);
+  fill: none;
+}
+
+.res-badge {
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  padding: 4px 10px;
+  background: var(--text);
+  color: var(--bg);
+}
+
+.result-overlay.res-lose .res-badge {
+  background: var(--pink);
+  color: var(--bg);
+}
+
+.res-title {
+  font-family: var(--font-display);
+  font-size: clamp(2.4rem, 9vw, 3.8rem);
+  line-height: 0.92;
+  letter-spacing: -0.04em;
+  color: var(--text);
+}
+
+.result-overlay.res-lose .res-title {
+  color: var(--pink);
+  text-shadow: 3px 3px 0 var(--crimson);
+}
+
+.res-sub {
+  font-family: var(--font-mono);
+  font-size: 0.84rem;
+  color: var(--muted);
+  max-width: 360px;
+  line-height: 1.45;
+}
+
+.res-stats {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.res-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.res-stat span {
+  font-size: 0.65rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.res-stat strong {
+  font-family: var(--font-display);
+  font-size: 1rem;
+  color: var(--text);
+}
+
+.res-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.result-overlay.res-lose #btn-res-rematch {
+  background: var(--pink);
+  border-color: var(--pink);
+  color: var(--bg);
+}
+
+@media (max-width: 440px) {
+  .res-card { padding: 22px 14px 18px; box-shadow: 5px 5px 0 var(--o); }
+  .res-actions { width: 100%; }
+  .res-actions button { flex: 1 1 auto; }
+}
+
 /* ── Required Footer (never draw AWS logo) ─────────────────────────────────── */
 .site-footer {
   position: relative;

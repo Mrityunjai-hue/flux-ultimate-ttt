@@ -117,6 +117,11 @@ export function play(type, claimerBoardCount = 1) {
     playTone(146.83, 0, 0.38, 'sawtooth', 0.16, 110);
     playTone(220, 0.04, 0.42, 'triangle', 0.24);
     playTone(440, 0.06, 0.28, 'triangle', 0.18, 659.25);
+  } else if (type === 'defeat') {
+    // Dramatic descending shatter sting for brutal loss screen
+    playTone(196, 0, 0.28, 'sawtooth', 0.18, 130);
+    playTone(138.59, 0.16, 0.42, 'sawtooth', 0.16, 68);
+    playTone(98, 0.28, 0.48, 'triangle', 0.22, 55);
   }
 }
 

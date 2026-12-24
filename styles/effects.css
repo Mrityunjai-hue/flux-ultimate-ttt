@@ -314,6 +314,32 @@
   to { opacity: 0; transform: translate(-50%, -50%) scale(0.7); }
 }
 
+/* Victory / brutal Defeat overlay keyframes (transform & opacity only) */
+@keyframes res-slam-win {
+  0% { opacity: 0; transform: scale(1.26) translateY(18px); }
+  65% { opacity: 1; transform: scale(0.97) translateY(-4px); }
+  100% { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes res-slam-lose {
+  0% { opacity: 0; transform: scale(1.38) rotate(-4deg); }
+  35% { opacity: 1; transform: scale(0.94) rotate(2.5deg) translateX(-10px); }
+  55% { transform: scale(1.03) rotate(-1.5deg) translateX(8px); }
+  75% { transform: scale(0.99) rotate(0.8deg) translateX(-4px); }
+  100% { opacity: 1; transform: scale(1) rotate(0deg) translateX(0); }
+}
+
+@keyframes res-slice-sweep {
+  0% { opacity: 0; transform: translateX(-110%) skewX(-18deg); }
+  45% { opacity: 0.72; transform: translateX(0%) skewX(-18deg); }
+  100% { opacity: 0; transform: translateX(110%) skewX(-18deg); }
+}
+
+@keyframes crown-float {
+  0%, 100% { transform: translateY(0) scale(1); }
+  50% { transform: translateY(-6px) scale(1.06); }
+}
+
 /* Reduced motion & Skip animations toggle */
 @media (prefers-reduced-motion: reduce) {
   *,
